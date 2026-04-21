@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tree-detection-cv"
+version = "0.1.0"
+description = "Delineation of individual trees and identification of invasive species in the Cerrado biome"
+requires-python = ">=3.11"
+dependencies = [
+    "matplotlib>=3.10.8",
+    "mlflow>=3.11.1",
+    "numpy>=2.4.4",
+    "pandas>=2.3.3",
+    "pyyaml>=6.0.3",
+    "scikit-learn>=1.8.0",
+    "spectral>=0.24",
+    "torch>=2.11.0",
+    "torchvision>=0.26.0",
+]
+readme = "README.md"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["tree_detection_cv*"]
+
+[tool.ruff]
+line-length = 99
+src = ["Tree-Detection-CV"]
+include = ["pyproject.toml", "tree_detection_cv*"]
+
+[tool.ruff.lint]
+extend-select = ["I"]  # Add import sorting
+
+[tool.ruff.lint.isort]
+known-first-party = ["Tree-Detection-CV"]
+force-sort-within-sections = true
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.2.0",
+    "jupyter>=1.1.1",
+    "pytest>=9.0.3",
+    "ruff>=0.15.11",
+]
+
