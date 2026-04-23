@@ -163,6 +163,10 @@ ENV/
 env.bak/
 venv.bak/
 
+# References Environments
+references/*/.venv/
+references/*/env/
+
 # Spyder project settings
 .spyderproject
 .spyproject
