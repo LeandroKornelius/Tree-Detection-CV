@@ -14,6 +14,7 @@ dependencies = [
     "pandas>=2.3.3",
     "pyyaml>=6.0.3",
     "scikit-learn>=1.8.0",
+    "segment-anything",
     "spectral>=0.24",
     "torch>=2.11.0",
     "torchvision>=0.26.0",
@@ -39,6 +40,9 @@ extend-select = ["I"]  # Add import sorting
 [tool.ruff.lint.isort]
 known-first-party = ["Tree-Detection-CV"]
 force-sort-within-sections = true
+
+[tool.uv.sources]
+segment-anything = { git = "https://github.com/facebookresearch/segment-anything.git" }
 
 [dependency-groups]
 dev = [
