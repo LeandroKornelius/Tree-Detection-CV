@@ -1,1 +1,4 @@
-from Tree-Detection-CV import config  # noqa: F401
+try:
+    from . import config  # noqa: F401
+except Exception:
+    pass
