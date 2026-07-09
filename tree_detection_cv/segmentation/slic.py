@@ -1,14 +1,10 @@
 """
 SLIC segmentation.
 
-Pipeline (validated in notebooks/pipeline.ipynb):
+Pipeline:
 
     NDVI mask -> mask applied to RGB -> SLIC superpixels restricted to
     vegetation pixels
-
-Unlike watershed, SLIC needs no second thresholding step: `skimage.segmentation.slic`
-accepts the NDVI mask directly via its `mask=` parameter, so background
-pixels are never clustered into superpixels in the first place.
 """
 
 from __future__ import annotations
@@ -17,6 +13,7 @@ from typing import Annotated
 
 import numpy as np
 from pydantic import ConfigDict, Field, validate_call
+from skimage.measure import label as label_connected_components
 from skimage.segmentation import slic as skimage_slic
 
 from ..config import SLIC_COMPACTNESS, SLIC_N_SEGMENTS, SLIC_NDVI_METHOD, SLIC_SIGMA
@@ -44,19 +41,6 @@ def segment_slic(
 ) -> SlicResult:
     """
     Runs the SLIC segmentation pipeline.
-
-    Parameters
-    ----------
-    rgb: RGB image, shape (H, W, 3).
-    ndvi: NDVI raster (any dtype/shape accepted by `compute_ndvi_mask`).
-    ndvi_method: threshold algorithm used to build the vegetation mask.
-    n_segments, compactness, sigma: forwarded to `skimage.segmentation.slic`.
-    min_object_size: forwarded to `compute_ndvi_mask` to denoise the NDVI
-        mask; skipped when None.
-
-    Returns
-    -------
-    SlicResult
     """
     ndvi_result = compute_ndvi_mask(ndvi, method=ndvi_method, min_object_size=min_object_size)
     masked_rgb = apply_mask_rgb(rgb, ndvi_result.mask)
@@ -69,6 +53,8 @@ def segment_slic(
         mask=ndvi_result.mask,
         start_label=1,
     )
+
+    labels = label_connected_components(labels, connectivity=2, background=0)
     n_segments_found = len(np.unique(labels[labels > 0]))
 
     return SlicResult(

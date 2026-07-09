@@ -33,19 +33,13 @@ FIGURES_DIR = REPORTS_DIR / "figures"
 DATASET_SPLITS = ("train", "valid", "test")
 DATASET_IMAGE_EXTENSIONS = (".jpg", ".tif")
 
-# External resource: not a secret, but environment-specific (a different
-# clone of the dataset may live at a different URL), so it's overridable via
-# .env (see .env.example) instead of being hardcoded across the codebase.
+# External resource (Default Dataset Option)
 DATASET_GDRIVE_URL = os.getenv(
     "DATASET_GDRIVE_URL",
     "https://drive.google.com/file/d/1i5qx4BDk4CR87A_L594KrksNbbEnaYO2/view?usp=share_link",
 )
 
 # Segmentation pipeline defaults, chosen empirically during exploration
-# (see notebooks/watershed_ndvi_algs.ipynb and notebooks/pipeline.ipynb).
-# Centralized here so both pipelines pin the method that performed best for
-# them, while staying visible/tunable in one place instead of hardcoded deep
-# in each module.
 WATERSHED_NDVI_METHOD = ThresholdMethod.LI
 WATERSHED_GRAY_THRESHOLD_METHOD = ThresholdMethod.MINIMUM
 WATERSHED_MIN_DISTANCE = 100
@@ -55,12 +49,21 @@ SLIC_N_SEGMENTS = 300
 SLIC_COMPACTNESS = 10.0
 SLIC_SIGMA = 0.5
 
-# If tqdm is installed, configure loguru with tqdm.write
-# https://github.com/Delgan/loguru/issues/135
+logger.configure(extra={"image": ""})
+
 try:
     from tqdm import tqdm
 
     logger.remove(0)
-    logger.add(lambda msg: tqdm.write(msg, end=""), colorize=True)
+    logger.add(
+        lambda msg: tqdm.write(msg, end=""),
+        colorize=True,
+        format=(
+            "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
+            "<level>{level: <8}</level> | "
+            "<cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - "
+            "<level>{message}</level>{extra[image]}\n{exception}"
+        ),
+    )
 except ModuleNotFoundError:
     pass

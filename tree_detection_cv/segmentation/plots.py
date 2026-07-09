@@ -1,15 +1,5 @@
 """
 Rendering for the segmentation pipeline's outputs.
-
-Two kinds of images come out of `segmentation.pipeline`:
-
-- Diagnostic PNGs (data/interim): one per intermediate artifact actually used
-  by the algorithm (NDVI mask, binary mask, distance transform, masked RGB,
-  raw segmentation), rendered with matplotlib so the threshold method/value
-  that produced it can be annotated in the title.
-- Contour overlay PNGs (data/processed): the final per-protocol result, green
-  crown contours drawn directly on the RGB at native resolution (no
-  matplotlib chrome) so they can be reloaded programmatically later.
 """
 
 from __future__ import annotations
@@ -40,7 +30,7 @@ def _save_panel(image: np.ndarray, title: str, out_path: Path, cmap: str | None 
 
 
 def save_watershed_diagnostics(rgb: np.ndarray, result: WatershedResult, out_dir: Path) -> None:
-    """Saves one annotated PNG per intermediate stage of a `segment_watershed` run."""
+    """Saves one annotated PNG per intermediate stage of a segment_watershed run."""
     _save_panel(
         result.ndvi_mask,
         f"NDVI mask — method: {result.ndvi_method.value}, threshold: {result.ndvi_threshold:.3f}",
@@ -68,7 +58,7 @@ def save_watershed_diagnostics(rgb: np.ndarray, result: WatershedResult, out_dir
 
 
 def save_slic_diagnostics(rgb: np.ndarray, result: SlicResult, out_dir: Path) -> None:
-    """Saves one annotated PNG per intermediate stage of a `segment_slic` run."""
+    """Saves one annotated PNG per intermediate stage of a segment_slic run."""
     _save_panel(
         result.ndvi_mask,
         f"NDVI mask — method: {result.ndvi_method.value}, threshold: {result.ndvi_threshold:.3f}",
@@ -89,9 +79,7 @@ def save_slic_diagnostics(rgb: np.ndarray, result: SlicResult, out_dir: Path) ->
 
 def save_contour_overlay(rgb: np.ndarray, filtered: AreaFilterResult, out_path: Path) -> None:
     """
-    Draws a green contour for every segment `filtered` kept, directly onto
-    `rgb`, saved at native resolution via OpenCV (no matplotlib chrome) so
-    the overlay can be reloaded as a plain image for downstream use.
+    Draws a green contour for every segment filtered kept
     """
     overlay = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR).copy()
     for region in filtered.valid_regions:

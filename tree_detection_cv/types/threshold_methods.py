@@ -1,12 +1,5 @@
 """
 Generic scikit-image thresholding algorithms.
-
-Exposes every threshold algorithm behind a single `ThresholdMethod` enum plus
-a `compute_threshold` helper with safe fallback. This module knows nothing
-about NDVI or grayscale images specifically — it just thresholds arrays —
-so both `features/ndvi_mask.py` (NDVI raster) and `segmentation/watershed.py`
-(vegetation-only grayscale raster) reuse it instead of duplicating the
-try/except/fallback logic.
 """
 
 from enum import Enum
@@ -51,17 +44,7 @@ def compute_threshold(
     fallback_method: ThresholdMethod = ThresholdMethod.OTSU,
 ) -> tuple[float, ThresholdMethod]:
     """
-    Computes a scalar threshold over `array` using `method`.
-
-    Some methods assume properties that don't always hold for every scene
-    (e.g. `Minimum` expects a bimodal histogram) and raise on some inputs;
-    when that happens this logs a warning and falls back to
-    `fallback_method` instead of crashing the whole pipeline run.
-
-    Returns
-    -------
-    (threshold, method_used) — `method_used` differs from `method` only when
-    the fallback was triggered.
+    Computes a scalar threshold over array using the received method with a fallback option.
     """
     threshold_fn = THRESHOLD_METHODS[method]
     try:

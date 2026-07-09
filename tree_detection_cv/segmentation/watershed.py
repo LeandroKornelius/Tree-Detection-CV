@@ -1,24 +1,11 @@
 """
 Watershed segmentation.
 
-Pipeline, matching `run_watershed()` in notebooks/watershed_ndvi_algs.ipynb:
+Pipeline:
 
     NDVI mask -> grayscale restricted to vegetation -> threshold
     binarization -> (grayscale binary AND NDVI mask) -> distance transform
     -> local-maxima markers -> watershed
-
-Two independent thresholding decisions happen here, each with its own
-empirically-chosen default, both overridable via `ThresholdMethod`:
-
-1. `ndvi_method` — separates vegetation from background in the NDVI raster
-   (delegated to `features.ndvi_mask.compute_ndvi_mask`). Best performer: Li.
-2. `gray_method` — binarizes the vegetation-only grayscale image
-   (`image_gray[ndvi_mask]`); combined with the NDVI mask via AND before the
-   distance transform, exactly as in `run_watershed()`. Best performer:
-   Minimum (hardcoded with an Otsu fallback in the source notebook;
-   independently confirmed in notebooks/watershed_doc_pt3.ipynb, which
-   compared threshold algorithms head-to-head on a grayscale image for this
-   exact purpose).
 """
 
 from __future__ import annotations
@@ -50,25 +37,6 @@ def segment_watershed(
 ) -> WatershedResult:
     """
     Runs the watershed segmentation pipeline.
-
-    Parameters
-    ----------
-    rgb: RGB image, shape (H, W, 3).
-    ndvi: NDVI raster (any dtype/shape accepted by `compute_ndvi_mask`).
-    ndvi_method: threshold algorithm used to build the vegetation mask.
-    gray_method: threshold algorithm used to binarize the vegetation-only
-        grayscale image (`image_gray[ndvi_mask]`) ahead of the distance
-        transform.
-    gray_fallback_method: threshold method used if `gray_method` raises
-        (e.g. `Minimum` requires a bimodal histogram and can fail on a scene
-        with little contrast within the vegetation).
-    min_distance: minimum distance (px) enforced between watershed markers.
-    min_object_size: forwarded to `compute_ndvi_mask` to denoise the NDVI
-        mask; skipped when None.
-
-    Returns
-    -------
-    WatershedResult
     """
     ndvi_result = compute_ndvi_mask(ndvi, method=ndvi_method, min_object_size=min_object_size)
 

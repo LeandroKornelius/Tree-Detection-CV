@@ -8,18 +8,25 @@ version = "0.1.0"
 description = "Delineation of individual trees and identification of invasive species in the Cerrado biome"
 requires-python = ">=3.11"
 dependencies = [
+    "gdown>=6.1.0",
+    "loguru>=0.7.3",
     "matplotlib>=3.10.8",
     "mlflow>=3.11.1",
     "numpy>=2.4.4",
+    "opencv-python-headless>=5.0.0.93",
     "pandas>=2.3.3",
+    "pydantic>=2.13.3",
+    "python-dotenv>=1.0.1",
     "pyyaml>=6.0.3",
     "rasterio>=1.4.4",
     "scikit-image>=0.26.0",
     "scikit-learn>=1.8.0",
     "spectral>=0.24",
+    "tifffile>=2025.1.0",
     "torch>=2.11.0",
     "torchvision>=0.26.0",
     "tqdm>=4.67.3",
+    "typer>=0.15.0",
 ]
 readme = "README.md"
 classifiers = [
@@ -33,14 +40,14 @@ include = ["tree_detection_cv*"]
 
 [tool.ruff]
 line-length = 99
-src = ["Tree-Detection-CV"]
+src = ["tree_detection_cv"]
 include = ["pyproject.toml", "tree_detection_cv*"]
 
 [tool.ruff.lint]
 extend-select = ["I"]  # Add import sorting
 
 [tool.ruff.lint.isort]
-known-first-party = ["Tree-Detection-CV"]
+known-first-party = ["tree_detection_cv"]
 force-sort-within-sections = true
 
 [dependency-groups]

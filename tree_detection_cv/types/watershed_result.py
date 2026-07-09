@@ -7,8 +7,7 @@ from .threshold_methods import ThresholdMethod
 
 
 class WatershedResult(BaseModel):
-    """Output of `segment_watershed`, keeping every intermediate artifact
-    needed to audit or plot a run (mirrors the panels in the notebooks)."""
+    """Output of segment_watershed, keeping every intermediate artifact"""
 
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 
@@ -25,4 +24,3 @@ class WatershedResult(BaseModel):
     gray_method: ThresholdMethod
 
     distance: np.ndarray
-    """Distance transform of `binary_mask`, the input to the watershed call itself."""

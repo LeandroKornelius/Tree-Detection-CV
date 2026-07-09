@@ -1,19 +1,8 @@
 """
 NDVI vegetation mask.
 
-Thresholds an NDVI raster into a boolean vegetation mask. This is the single
-piece of logic shared by the Watershed and SLIC segmentation pipelines: both
-start from "vegetation vs. not-vegetation", they just do different things
-with the mask afterwards.
-
-The threshold algorithm is injected via `ThresholdMethod` (see
-`..types.threshold_methods`) instead of hardcoded, so the two pipelines can
-each pin the method that performed best for them empirically while still
-allowing head-to-head comparisons against the other `skimage` methods for
-the report.
-
-Convention (matches both exploration notebooks): a pixel is vegetation when
-`ndvi > threshold`.
+Thresholds an NDVI raster into a boolean vegetation mask. This is a piece of logic shared by the Watershed and SLIC segmentation pipelines.
+Both algorithms need to separate vegetation vs. not-vegetation before running their respective pipelines
 """
 
 from __future__ import annotations
@@ -31,13 +20,6 @@ from ..types.threshold_methods import ThresholdMethod, compute_threshold
 def ensure_ndvi_float(ndvi: np.ndarray) -> np.ndarray:
     """
     Normalizes a raw NDVI raster into float32 values within [-1, 1].
-
-    NDVI rasters in this dataset are exported either as native floating point
-    (already in [-1, 1]) or rescaled to 8-bit ([0, 255]) using
-    `ndvi_real = pixel / 255 * 2 - 1` (the convention used in
-    `watershed_ndvi_algs.ipynb`). This function detects which case applies
-    from the dtype and normalizes accordingly, so callers never have to
-    remember to do it themselves before thresholding.
     """
     if np.issubdtype(ndvi.dtype, np.floating):
         return ndvi.astype(np.float32, copy=False)
@@ -57,24 +39,6 @@ def compute_ndvi_mask(
 ) -> NdviMaskResult:
     """
     Segments vegetation from an NDVI raster.
-
-    Parameters
-    ----------
-    ndvi: NDVI raster, 2D (or 3D with a single band). Any dtype accepted by
-        `ensure_ndvi_float` (float already in [-1, 1], or uint8 [0, 255]).
-    method: `skimage` thresholding algorithm used to split vegetation from
-        background. Use `config.WATERSHED_NDVI_METHOD` / `config.SLIC_NDVI_METHOD`
-        for the values validated for each pipeline, or any other
-        `ThresholdMethod` member to compare alternatives.
-    fallback_method: threshold method used if `method` raises. Defaults to
-        Otsu, which is the most robust general-purpose method in `skimage`.
-    min_object_size: if set, removes connected vegetation blobs smaller than
-        this many pixels (denoises sub-canopy/grass speckle, as done in
-        `pipeline.ipynb`). Skipped when None.
-
-    Returns
-    -------
-    NdviMaskResult(mask, threshold, method)
     """
     ndvi = ensure_ndvi_float(ndvi)
     ndvi = np.squeeze(ndvi)

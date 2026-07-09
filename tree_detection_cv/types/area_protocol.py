@@ -1,12 +1,5 @@
 """
 Named pixel-area bounds for filtering segmentation candidates.
-
-Both segmentation techniques compared in the TCC produce segments of wildly
-varying size; a candidate is only plausibly a single tree crown if its area
-falls within some [min_area, max_area] range. `AreaProtocol` names such a
-range so both algorithms can be filtered with the exact same presets and
-compared side by side in the report (matches the P1-P4 protocols explored
-in notebooks/pipeline.ipynb).
 """
 
 from pydantic import BaseModel, ConfigDict, model_validator

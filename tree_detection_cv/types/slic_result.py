@@ -7,7 +7,7 @@ from .threshold_methods import ThresholdMethod
 
 
 class SlicResult(BaseModel):
-    """Output of `segment_slic`."""
+    """Output of segment_slic."""
 
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 

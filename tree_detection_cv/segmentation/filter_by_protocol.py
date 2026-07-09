@@ -1,24 +1,8 @@
 """
 Area-based segment filtering.
 
-`segment_watershed` and `segment_slic` both return a `labels` array with the
-same convention (0 = background, each segment a distinct positive integer),
-so a single filter works on either without caring which algorithm produced
-it. This is the step that turns raw segments/superpixels into tree-crown
-*candidates*: anything too small is noise, anything too large is likely
-several fused crowns — matches `apply_protocol()` in notebooks/pipeline.ipynb.
-
-    from tree_detection_cv.segmentation.watershed import segment_watershed
-    from tree_detection_cv.segmentation.slic import segment_slic
-    from tree_detection_cv.segmentation.filter_by_protocol import filter_by_protocols
-
-    result_ws   = segment_watershed(rgb, ndvi)
-    result_slic = segment_slic(rgb, ndvi)
-
-    by_protocol_ws   = filter_by_protocols(result_ws.labels)
-    by_protocol_slic = filter_by_protocols(result_slic.labels)
-    # {"P1": AreaFilterResult(...), "P2": ..., ...} for each algorithm,
-    # directly comparable since both used the same bounds.
+Both segmentation algorithms produce a labels array with the same convention (0 = background, each segment a distinct positive integer).
+This is the step that turns raw segments/superpixels into tree-crown candidates and applies a area filter according to the specified protocol.
 """
 
 from __future__ import annotations
@@ -41,10 +25,6 @@ def filter_by_area(
 ) -> AreaFilterResult:
     """
     Keeps only segments whose pixel area falls within [min_area, max_area].
-
-    `labels` must follow the 0-is-background convention (`regionprops`
-    already ignores label 0), which is exactly what `WatershedResult.labels`
-    and `SlicResult.labels` provide.
     """
     if max_area <= min_area:
         raise ValueError(f"max_area ({max_area}) must be greater than min_area ({min_area})")
@@ -67,8 +47,6 @@ def filter_by_protocols(
     protocols: tuple[AreaProtocol, ...] = DEFAULT_AREA_PROTOCOLS,
 ) -> dict[str, AreaFilterResult]:
     """
-    Applies every protocol in `protocols`, keyed by `AreaProtocol.name`
-    (e.g. `{"P1": ..., "P2": ...}`) — the shape needed to build the
-    per-protocol, per-algorithm comparison table/CSV from the report.
+    Applies every protocol in protocols to the same labels array and returns a dict of results keyed by protocol name.
     """
     return {protocol.name: filter_by_protocol(labels, protocol) for protocol in protocols}
