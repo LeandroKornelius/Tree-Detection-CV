@@ -3,6 +3,10 @@ data/raw/
 data/interim/
 data/processed/
 
+# Output experimentos jupyters
+notebooks/output_experimentos/
+notebooks/output_experimentos_watershed/
+
 # Mac OS-specific storage files
 .DS_Store
 

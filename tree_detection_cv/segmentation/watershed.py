@@ -19,7 +19,12 @@ from skimage.color import rgb2gray
 from skimage.feature import peak_local_max
 from skimage.segmentation import watershed as skimage_watershed
 
-from ..config import WATERSHED_GRAY_THRESHOLD_METHOD, WATERSHED_MIN_DISTANCE, WATERSHED_NDVI_METHOD
+from ..config import (
+    NDVI_MASK_MIN_OBJECT_SIZE,
+    WATERSHED_GRAY_THRESHOLD_METHOD,
+    WATERSHED_MIN_DISTANCE,
+    WATERSHED_NDVI_METHOD,
+)
 from ..features.ndvi_mask import compute_ndvi_mask
 from ..types.threshold_methods import ThresholdMethod, compute_threshold
 from ..types.watershed_result import WatershedResult
@@ -33,7 +38,7 @@ def segment_watershed(
     gray_method: ThresholdMethod = WATERSHED_GRAY_THRESHOLD_METHOD,
     gray_fallback_method: ThresholdMethod = ThresholdMethod.OTSU,
     min_distance: Annotated[int, Field(gt=0)] = WATERSHED_MIN_DISTANCE,
-    min_object_size: Annotated[int, Field(gt=0)] | None = None,
+    min_object_size: Annotated[int, Field(gt=0)] | None = NDVI_MASK_MIN_OBJECT_SIZE,
 ) -> WatershedResult:
     """
     Runs the watershed segmentation pipeline.

@@ -30,25 +30,50 @@ def ensure_ndvi_float(ndvi: np.ndarray) -> np.ndarray:
     raise TypeError(f"Unsupported NDVI dtype for normalization: {ndvi.dtype}")
 
 
+def normalize_percentile(band: np.ndarray, low: float = 2.0, high: float = 98.0) -> np.ndarray:
+    """
+    Rescales `band` to [0, 1] using the `low`/`high` percentiles as the min/max clip points.
+    """
+    vmin = np.nanpercentile(band, low)
+    vmax = np.nanpercentile(band, high)
+    return np.clip((band - vmin) / (vmax - vmin + 1e-8), 0, 1).astype(np.float32)
+
+
 @validate_call(config=ConfigDict(arbitrary_types_allowed=True))
 def compute_ndvi_mask(
     ndvi: np.ndarray,
     method: ThresholdMethod = ThresholdMethod.OTSU,
     fallback_method: ThresholdMethod = ThresholdMethod.OTSU,
     min_object_size: Annotated[int, Field(gt=0)] | None = None,
+    normalize: bool = False,
+    threshold_clip: tuple[float, float] | None = None,
 ) -> NdviMaskResult:
     """
     Segments vegetation from an NDVI raster.
+
+    `normalize` rescales the NDVI band to [0, 1] via a 2nd-98th percentile stretch before
+    thresholding (matching the reference SLIC pipeline's Otsu calibration). `threshold_clip`
+    clips the computed threshold to a (min, max) range, guarding against degenerate histograms;
+    it is only meaningful together with `normalize`, since the clip bounds are defined in
+    percentile-normalized [0, 1] units.
     """
     ndvi = ensure_ndvi_float(ndvi)
     ndvi = np.squeeze(ndvi)
     if ndvi.ndim != 2:
         raise ValueError(f"Expected a 2D NDVI raster after squeezing, got shape {ndvi.shape}")
 
+    if normalize:
+        ndvi = normalize_percentile(ndvi)
+
     threshold, method_used = compute_threshold(ndvi, method=method, fallback_method=fallback_method)
-    mask = ndvi > threshold
+
+    if threshold_clip is not None:
+        clip_min, clip_max = threshold_clip
+        threshold = float(np.clip(threshold, clip_min, clip_max))
+
+    mask = ndvi >= threshold
 
     if min_object_size is not None:
-        mask = remove_small_objects(mask, min_size=min_object_size)
+        mask = remove_small_objects(mask, max_size=min_object_size)
 
     return NdviMaskResult(mask=mask, threshold=threshold, method=method_used)

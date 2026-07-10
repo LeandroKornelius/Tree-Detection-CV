@@ -40,14 +40,21 @@ DATASET_GDRIVE_URL = os.getenv(
 )
 
 # Segmentation pipeline defaults, chosen empirically during exploration
-WATERSHED_NDVI_METHOD = ThresholdMethod.LI
+WATERSHED_NDVI_METHOD = ThresholdMethod.MINIMUM
 WATERSHED_GRAY_THRESHOLD_METHOD = ThresholdMethod.MINIMUM
 WATERSHED_MIN_DISTANCE = 100
 
 SLIC_NDVI_METHOD = ThresholdMethod.OTSU
+# Clips the Otsu threshold (computed on the NDVI band after a 2nd-98th percentile
+# stretch to [0, 1]) to this range, guarding against degenerate histograms.
+SLIC_NDVI_OTSU_CLIP_MIN = 0.20
+SLIC_NDVI_OTSU_CLIP_MAX = 0.60
 SLIC_N_SEGMENTS = 300
 SLIC_COMPACTNESS = 10.0
 SLIC_SIGMA = 0.5
+
+# Shared by both algorithms: drops NDVI-mask noise blobs at or below this pixel area.
+NDVI_MASK_MIN_OBJECT_SIZE = 500
 
 logger.configure(extra={"image": ""})
 

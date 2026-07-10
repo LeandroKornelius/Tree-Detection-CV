@@ -13,13 +13,28 @@ from typing import Annotated
 
 import numpy as np
 from pydantic import ConfigDict, Field, validate_call
-from skimage.measure import label as label_connected_components
 from skimage.segmentation import slic as skimage_slic
 
-from ..config import SLIC_COMPACTNESS, SLIC_N_SEGMENTS, SLIC_NDVI_METHOD, SLIC_SIGMA
-from ..features.ndvi_mask import compute_ndvi_mask
+from ..config import (
+    NDVI_MASK_MIN_OBJECT_SIZE,
+    SLIC_COMPACTNESS,
+    SLIC_N_SEGMENTS,
+    SLIC_NDVI_METHOD,
+    SLIC_NDVI_OTSU_CLIP_MAX,
+    SLIC_NDVI_OTSU_CLIP_MIN,
+    SLIC_SIGMA,
+)
+from ..features.ndvi_mask import compute_ndvi_mask, normalize_percentile
 from ..types.slic_result import SlicResult
 from ..types.threshold_methods import ThresholdMethod
+
+
+def normalize_rgb_percentile(rgb: np.ndarray) -> np.ndarray:
+    """Rescales each RGB channel independently to [0, 1] via a 2nd-98th percentile stretch."""
+    normalized = np.empty(rgb.shape[:2] + (3,), dtype=np.float32)
+    for channel in range(3):
+        normalized[..., channel] = normalize_percentile(rgb[..., channel].astype(np.float32))
+    return normalized
 
 
 def apply_mask_rgb(rgb: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -37,13 +52,19 @@ def segment_slic(
     n_segments: Annotated[int, Field(gt=0)] = SLIC_N_SEGMENTS,
     compactness: Annotated[float, Field(gt=0)] = SLIC_COMPACTNESS,
     sigma: Annotated[float, Field(ge=0)] = SLIC_SIGMA,
-    min_object_size: Annotated[int, Field(gt=0)] | None = None,
+    min_object_size: Annotated[int, Field(gt=0)] | None = NDVI_MASK_MIN_OBJECT_SIZE,
 ) -> SlicResult:
     """
     Runs the SLIC segmentation pipeline.
     """
-    ndvi_result = compute_ndvi_mask(ndvi, method=ndvi_method, min_object_size=min_object_size)
-    masked_rgb = apply_mask_rgb(rgb, ndvi_result.mask)
+    ndvi_result = compute_ndvi_mask(
+        ndvi,
+        method=ndvi_method,
+        min_object_size=min_object_size,
+        normalize=True,
+        threshold_clip=(SLIC_NDVI_OTSU_CLIP_MIN, SLIC_NDVI_OTSU_CLIP_MAX),
+    )
+    masked_rgb = apply_mask_rgb(normalize_rgb_percentile(rgb), ndvi_result.mask)
 
     labels = skimage_slic(
         masked_rgb,
@@ -54,7 +75,6 @@ def segment_slic(
         start_label=1,
     )
 
-    labels = label_connected_components(labels, connectivity=2, background=0)
     n_segments_found = len(np.unique(labels[labels > 0]))
 
     return SlicResult(
