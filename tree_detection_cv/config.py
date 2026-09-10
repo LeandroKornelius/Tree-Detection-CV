@@ -38,6 +38,10 @@ DATASET_GDRIVE_URL = os.getenv(
     "https://drive.google.com/file/d/1i5qx4BDk4CR87A_L594KrksNbbEnaYO2/view?usp=share_link",
 )
 
+# External datasets
+ZENODO_RECORD = "5914554"
+BENCHMARK_FILES = ("annotations.zip", "evaluation.zip", "training.zip")
+
 # Segmentation pipeline defaults, chosen empirically during exploration
 WATERSHED_NDVI_METHOD = ThresholdMethod.MINIMUM
 WATERSHED_GRAY_THRESHOLD_METHOD = ThresholdMethod.MINIMUM
