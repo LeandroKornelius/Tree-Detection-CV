@@ -13,7 +13,7 @@ import numpy as np
 from pydantic import ConfigDict, Field, validate_call
 from skimage.morphology import remove_small_objects
 
-from ..types.ndvi_mask_result import NdviMaskResult
+from ..types.mask_result import MaskResult
 from ..types.threshold_methods import ThresholdMethod, compute_threshold
 
 
@@ -47,7 +47,7 @@ def compute_ndvi_mask(
     min_object_size: Annotated[int, Field(gt=0)] | None = None,
     normalize: bool = False,
     threshold_clip: tuple[float, float] | None = None,
-) -> NdviMaskResult:
+) -> MaskResult:
     """
     Segments vegetation from an NDVI raster.
 
@@ -76,4 +76,9 @@ def compute_ndvi_mask(
     if min_object_size is not None:
         mask = remove_small_objects(mask, max_size=min_object_size)
 
-    return NdviMaskResult(mask=mask, threshold=threshold, method=method_used)
+    return MaskResult(
+        method="NDVI",
+        mask=mask, 
+        threshold=threshold, 
+        threshold_method=method_used
+    )

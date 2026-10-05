@@ -3,7 +3,14 @@ from pathlib import Path
 from dotenv import load_dotenv
 from loguru import logger
 
-from .types.threshold_methods import ThresholdMethod
+from .types.threshold_methods import (
+    ThresholdMethod,
+    LocalParams,
+    MultiotsuParams,
+    NiblackParams,
+    SauvolaParams,
+)
+
 
 # Load environment variables from .env file if it exists
 load_dotenv()
@@ -11,20 +18,15 @@ load_dotenv()
 # Paths
 PROJ_ROOT = Path(__file__).resolve().parents[1]
 logger.info(f"PROJ_ROOT path is: {PROJ_ROOT}")
-
 DATA_DIR = PROJ_ROOT / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
 INTERIM_DATA_DIR = DATA_DIR / "interim"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
 EXTERNAL_DATA_DIR = DATA_DIR / "external"
-
 DATASET_DIR = RAW_DATA_DIR / "dataset_stratified"
-
 REFERENCES_DIR = PROJ_ROOT / "references"
 MANIFEST_PATH = REFERENCES_DIR / "dataset_manifest.csv"
-
 MODELS_DIR = PROJ_ROOT / "models"
-
 REPORTS_DIR = PROJ_ROOT / "reports"
 FIGURES_DIR = REPORTS_DIR / "figures"
 
@@ -41,6 +43,12 @@ DATASET_GDRIVE_URL = os.getenv(
 # External datasets
 ZENODO_RECORD = "5914554"
 BENCHMARK_FILES = ("annotations.zip", "evaluation.zip", "training.zip")
+
+# Threshold Defaults, chosen empirically during exploration
+THRESHOLD_LOCAL = LocalParams(block_size=35, method="gaussian", offset=0.0)
+THRESHOLD_NIBLACK = NiblackParams(window_size=25, k=0.2)
+THRESHOLD_SAUVOLA = SauvolaParams(window_size=25, k=0.2, r=None)
+THRESHOLD_MULTIOTSU = MultiotsuParams(classes=3, nbins=256)
 
 # Segmentation pipeline defaults, chosen empirically during exploration
 WATERSHED_NDVI_METHOD = ThresholdMethod.MINIMUM
