@@ -17,7 +17,7 @@ from ..types.ndvi_mask_result import NdviMaskResult
 from ..types.threshold_methods import ThresholdMethod, compute_threshold
 
 
-def ensure_ndvi_float(ndvi: np.ndarray) -> np.ndarray:
+def ensure_ndvi_float32(ndvi: np.ndarray) -> np.ndarray:
     """
     Normalizes a raw NDVI raster into float32 values within [-1, 1].
     """
@@ -57,7 +57,7 @@ def compute_ndvi_mask(
     it is only meaningful together with `normalize`, since the clip bounds are defined in
     percentile-normalized [0, 1] units.
     """
-    ndvi = ensure_ndvi_float(ndvi)
+    ndvi = ensure_ndvi_float32(ndvi)
     ndvi = np.squeeze(ndvi)
     if ndvi.ndim != 2:
         raise ValueError(f"Expected a 2D NDVI raster after squeezing, got shape {ndvi.shape}")

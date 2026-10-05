@@ -45,7 +45,7 @@ BENCHMARK_FILES = ("annotations.zip", "evaluation.zip", "training.zip")
 # Segmentation pipeline defaults, chosen empirically during exploration
 WATERSHED_NDVI_METHOD = ThresholdMethod.MINIMUM
 WATERSHED_GRAY_THRESHOLD_METHOD = ThresholdMethod.MINIMUM
-WATERSHED_MIN_DISTANCE = 100
+WATERSHED_MIN_DISTANCE = 80
 
 SLIC_NDVI_METHOD = ThresholdMethod.OTSU
 # Clips the Otsu threshold (computed on the NDVI band after a 2nd-98th percentile
