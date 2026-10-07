@@ -19,8 +19,8 @@ class WatershedResult(BaseModel):
     ndvi_threshold: float | np.ndarray
     ndvi_method: ThresholdMethod
 
-    binary_mask: np.ndarray
-    gray_threshold: float
-    gray_method: ThresholdMethod
+    # Inverted grayscale flooded by watershed
+    surface: np.ndarray
 
+    # Distance transform of the NDVI mask; its peaks are the markers
     distance: np.ndarray

@@ -45,14 +45,13 @@ ZENODO_RECORD = "5914554"
 BENCHMARK_FILES = ("annotations.zip", "evaluation.zip", "training.zip")
 
 # Threshold Defaults, chosen empirically during exploration
-THRESHOLD_LOCAL = LocalParams(block_size=35, method="gaussian", offset=0.0)
+THRESHOLD_LOCAL = LocalParams(block_size=601, method="gaussian", offset=0.0)
 THRESHOLD_NIBLACK = NiblackParams(window_size=25, k=0.2)
 THRESHOLD_SAUVOLA = SauvolaParams(window_size=25, k=0.2, r=None)
 THRESHOLD_MULTIOTSU = MultiotsuParams(classes=3, nbins=256)
 
 # Segmentation pipeline defaults, chosen empirically during exploration
-WATERSHED_NDVI_METHOD = ThresholdMethod.MINIMUM
-WATERSHED_GRAY_THRESHOLD_METHOD = ThresholdMethod.MINIMUM
+WATERSHED_NDVI_METHOD = ThresholdMethod.LOCAL
 WATERSHED_MIN_DISTANCE = 80
 
 SLIC_NDVI_METHOD = ThresholdMethod.OTSU

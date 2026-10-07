@@ -18,6 +18,15 @@ from ..types.watershed_result import WatershedResult
 CONTOUR_COLOR_BGR = (0, 255, 0)
 
 
+def _format_threshold(threshold: float | np.ndarray) -> str:
+    """Scalar thresholds print as-is; local/multi-level ones are summarized."""
+    if np.ndim(threshold) == 0:
+        return f"{float(threshold):.3f}"
+    if np.ndim(threshold) == 1:
+        return "[" + ", ".join(f"{t:.3f}" for t in threshold) + "]"
+    return f"local (mean {np.nanmean(threshold):.3f})"
+
+
 def _save_panel(image: np.ndarray, title: str, out_path: Path, cmap: str | None = None) -> None:
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.imshow(image, cmap=cmap)
@@ -33,20 +42,19 @@ def save_watershed_diagnostics(rgb: np.ndarray, result: WatershedResult, out_dir
     """Saves one annotated PNG per intermediate stage of a segment_watershed run."""
     _save_panel(
         result.ndvi_mask,
-        f"NDVI mask — method: {result.ndvi_method.value}, threshold: {result.ndvi_threshold:.3f}",
+        f"NDVI mask — method: {result.ndvi_method.value}, threshold: {_format_threshold(result.ndvi_threshold)}",
         out_dir / "01_ndvi_mask.png",
         cmap="Greens",
     )
     _save_panel(
-        result.binary_mask,
-        f"Grayscale binarization — method: {result.gray_method.value}, "
-        f"threshold: {result.gray_threshold:.3f}",
-        out_dir / "02_binary_mask.png",
+        np.where(result.ndvi_mask, -result.surface, np.nan),
+        "Watershed surface — grayscale within NDVI mask (dark = crown boundaries)",
+        out_dir / "02_watershed_surface.png",
         cmap="gray",
     )
     _save_panel(
         result.distance,
-        "Distance transform (watershed input)",
+        "Distance transform of NDVI mask (marker source)",
         out_dir / "03_distance_transform.png",
         cmap="hot",
     )
@@ -61,7 +69,7 @@ def save_slic_diagnostics(rgb: np.ndarray, result: SlicResult, out_dir: Path) ->
     """Saves one annotated PNG per intermediate stage of a segment_slic run."""
     _save_panel(
         result.ndvi_mask,
-        f"NDVI mask — method: {result.ndvi_method.value}, threshold: {result.ndvi_threshold:.3f}",
+        f"NDVI mask — method: {result.ndvi_method.value}, threshold: {_format_threshold(result.ndvi_threshold)}",
         out_dir / "01_ndvi_mask.png",
         cmap="Greens",
     )
