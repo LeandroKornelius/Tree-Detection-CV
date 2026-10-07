@@ -16,7 +16,7 @@ class WatershedResult(BaseModel):
     n_markers: int
 
     ndvi_mask: np.ndarray
-    ndvi_threshold: float
+    ndvi_threshold: float | np.ndarray
     ndvi_method: ThresholdMethod
 
     binary_mask: np.ndarray

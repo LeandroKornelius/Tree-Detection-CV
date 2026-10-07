@@ -26,8 +26,9 @@ from ..config import (
     WATERSHED_NDVI_METHOD,
 )
 from ..features.ndvi_mask import compute_ndvi_mask
-from ..types.threshold_methods import ThresholdMethod, compute_threshold
+from ..types.threshold_methods import ThresholdMethod
 from ..types.watershed_result import WatershedResult
+from ..features.thresholding import compute_threshold
 
 
 @validate_call(config=ConfigDict(arbitrary_types_allowed=True))
@@ -74,7 +75,7 @@ def segment_watershed(
         n_markers=len(coords),
         ndvi_mask=ndvi_result.mask,
         ndvi_threshold=ndvi_result.threshold,
-        ndvi_method=ndvi_result.method,
+        ndvi_method=ndvi_result.threshold_method,
         binary_mask=binary_mask,
         gray_threshold=gray_threshold,
         gray_method=gray_method_used,

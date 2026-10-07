@@ -83,5 +83,5 @@ def segment_slic(
         masked_rgb=masked_rgb,
         ndvi_mask=ndvi_result.mask,
         ndvi_threshold=ndvi_result.threshold,
-        ndvi_method=ndvi_result.method,
+        ndvi_method=ndvi_result.threshold_method,
     )

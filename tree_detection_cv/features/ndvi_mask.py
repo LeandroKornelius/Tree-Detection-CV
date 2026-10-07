@@ -14,7 +14,8 @@ from pydantic import ConfigDict, Field, validate_call
 from skimage.morphology import remove_small_objects
 
 from ..types.mask_result import MaskResult
-from ..types.threshold_methods import ThresholdMethod, compute_threshold
+from ..types.threshold_methods import ThresholdMethod
+from ..features.thresholding import compute_threshold
 
 
 def ensure_ndvi_float32(ndvi: np.ndarray) -> np.ndarray:

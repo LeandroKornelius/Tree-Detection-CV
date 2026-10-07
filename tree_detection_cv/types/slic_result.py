@@ -16,5 +16,5 @@ class SlicResult(BaseModel):
     masked_rgb: np.ndarray
 
     ndvi_mask: np.ndarray
-    ndvi_threshold: float
+    ndvi_threshold: float | np.ndarray
     ndvi_method: ThresholdMethod

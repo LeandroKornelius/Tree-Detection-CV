@@ -16,6 +16,6 @@ class MaskResult(BaseModel):
 
     mask: np.ndarray
 
-    threshold: float | None = None
+    threshold: float | np.ndarray
 
     threshold_method: ThresholdMethod

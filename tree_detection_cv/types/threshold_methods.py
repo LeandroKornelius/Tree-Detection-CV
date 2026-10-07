@@ -1,10 +1,9 @@
 """
-Threshold methoda and per-method parameter models.
+Threshold methods and per-method parameter models.
 """
 
 from enum import Enum
 from typing import Annotated, Literal
-
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 
