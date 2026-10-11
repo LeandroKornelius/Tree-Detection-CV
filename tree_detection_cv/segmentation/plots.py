@@ -42,19 +42,19 @@ def save_watershed_diagnostics(rgb: np.ndarray, result: WatershedResult, out_dir
     """Saves one annotated PNG per intermediate stage of a segment_watershed run."""
     _save_panel(
         result.ndvi_mask,
-        f"NDVI mask — method: {result.ndvi_method.value}, threshold: {_format_threshold(result.ndvi_threshold)}",
+        f"{result.vegetation_index.value} mask — method: {result.ndvi_method.value}, threshold: {_format_threshold(result.ndvi_threshold)}",
         out_dir / "01_ndvi_mask.png",
         cmap="Greens",
     )
     _save_panel(
         np.where(result.ndvi_mask, -result.surface, np.nan),
-        "Watershed surface — grayscale within NDVI mask (dark = crown boundaries)",
+        f"Watershed surface — grayscale within {result.vegetation_index.value} mask (dark = crown boundaries)",
         out_dir / "02_watershed_surface.png",
         cmap="gray",
     )
     _save_panel(
         result.distance,
-        "Distance transform of NDVI mask (marker source)",
+        f"Distance transform of {result.vegetation_index.value} mask (marker source)",
         out_dir / "03_distance_transform.png",
         cmap="hot",
     )
@@ -69,7 +69,7 @@ def save_slic_diagnostics(rgb: np.ndarray, result: SlicResult, out_dir: Path) ->
     """Saves one annotated PNG per intermediate stage of a segment_slic run."""
     _save_panel(
         result.ndvi_mask,
-        f"NDVI mask — method: {result.ndvi_method.value}, threshold: {_format_threshold(result.ndvi_threshold)}",
+        f"{result.vegetation_index.value} mask — method: {result.ndvi_method.value}, threshold: {_format_threshold(result.ndvi_threshold)}",
         out_dir / "01_ndvi_mask.png",
         cmap="Greens",
     )

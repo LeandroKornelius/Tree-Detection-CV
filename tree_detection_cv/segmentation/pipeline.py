@@ -1,7 +1,8 @@
 """
 Definitive segmentation pipeline.
 
-    NDVI mask -> segmentation (watershed and/or SLIC) -> area-protocol filtering
+    vegetation mask (NDVI, NGRDI or VARI) -> segmentation (watershed and/or SLIC)
+    -> area-protocol filtering
 
 For every image processed, every intermediate artifact is saved under data/interim/{image_stem}/{algorithm}/ 
 And the final crown-contour overlay for every AreaProtocol is saved under data/processed/{image_stem}/{algorithm}/ for future use.
@@ -18,10 +19,12 @@ import typer
 
 from ..config import INTERIM_DATA_DIR, PROCESSED_DATA_DIR
 from ..data.dataset import find_paired_record, get_dataset
+from ..features.vegetation_index import RGB_INDEX_FUNCTIONS
 from ..types.area_protocol import DEFAULT_AREA_PROTOCOLS, AreaProtocol
 from ..types.image_record import ImageRecord
 from ..types.image_types import ImageTypeEnum, strip_image_type_suffix
 from ..types.segmentation_types import SegmentationAlgorithm
+from ..types.vegetation_index import VegetationIndex
 from . import plots
 from .filter_by_protocol import filter_by_protocols
 from .slic import segment_slic
@@ -45,15 +48,26 @@ def _load_rgb_ndvi(rgb_record: ImageRecord) -> tuple[np.ndarray, np.ndarray]:
     return rgb, ndvi
 
 
+def _load_rgb_index(
+    rgb_record: ImageRecord, index: VegetationIndex
+) -> tuple[np.ndarray, np.ndarray]:
+    """Loads rgb_record's pixels plus the `index` raster: the paired NDVI file, or computed from the RGB."""
+    if index is VegetationIndex.NDVI:
+        return _load_rgb_ndvi(rgb_record)
+    rgb = rgb_record.load()
+    return rgb, RGB_INDEX_FUNCTIONS[index](rgb)
+
+
 def run_pipeline_for_image(
     record: ImageRecord,
     algorithms: tuple[SegmentationAlgorithm, ...] = DEFAULT_ALGORITHMS,
     protocols: tuple[AreaProtocol, ...] = DEFAULT_AREA_PROTOCOLS,
     interim_dir: Path = INTERIM_DATA_DIR,
     processed_dir: Path = PROCESSED_DATA_DIR,
+    index: VegetationIndex = VegetationIndex.NDVI,
 ) -> None:
     """Runs every requested algorithm for a single image, saving diagnostics and final overlays."""
-    rgb, ndvi = _load_rgb_ndvi(record)
+    rgb, vegetation = _load_rgb_index(record, index)
     image_stem = strip_image_type_suffix(record.file_name)
 
     with logger.contextualize(image=f" [image={record.file_name}]"):
@@ -62,11 +76,11 @@ def run_pipeline_for_image(
             algo_processed_dir = processed_dir / image_stem / algorithm.value
 
             if algorithm is SegmentationAlgorithm.WATERSHED:
-                result = segment_watershed(rgb, ndvi)
+                result = segment_watershed(rgb, vegetation, index=index)
                 labels = result.labels
                 plots.save_watershed_diagnostics(rgb, result, algo_interim_dir)
             else:
-                result = segment_slic(rgb, ndvi)
+                result = segment_slic(rgb, vegetation, index=index)
                 labels = result.labels
                 plots.save_slic_diagnostics(rgb, result, algo_interim_dir)
 
@@ -90,6 +104,13 @@ def main(
         help="Segmentation algorithm(s) to run; repeat the flag to select more than one. "
         "Defaults to running both.",
     ),
+    index: VegetationIndex = typer.Option(
+        VegetationIndex.NDVI,
+        "--index",
+        case_sensitive=False,
+        help="Vegetation index used for the vegetation mask. NDVI uses the paired NDVI "
+        "raster; NGRDI and VARI are computed from the RGB image.",
+    ),
     interim_dir: Path = typer.Option(INTERIM_DATA_DIR, help="Root directory for diagnostic PNGs."),
     processed_dir: Path = typer.Option(
         PROCESSED_DATA_DIR, help="Root directory for final crown-contour overlays."
@@ -98,7 +119,8 @@ def main(
     records = list(get_dataset(image_type=PIPELINE_IMAGE_TYPE, manifest_only=manifest_only))
     logger.info(
         f"Running segmentation pipeline for {len(records)} image(s), "
-        f"algorithms={[a.value for a in algorithms]}, manifest_only={manifest_only}"
+        f"algorithms={[a.value for a in algorithms]}, index={index.value}, "
+        f"manifest_only={manifest_only}"
     )
 
     n_failed = 0
@@ -109,6 +131,7 @@ def main(
                 algorithms=tuple(algorithms),
                 interim_dir=interim_dir,
                 processed_dir=processed_dir,
+                index=index,
             )
         except Exception:
             n_failed += 1

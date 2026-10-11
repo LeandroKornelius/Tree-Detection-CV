@@ -1,7 +1,7 @@
 """
-NDVI vegetation mask.
+Vegetation mask.
 
-Thresholds an NDVI raster into a boolean vegetation mask. This is a piece of logic shared by the Watershed and SLIC segmentation pipelines.
+Thresholds a vegetation index raster (NDVI, NGRDI or VARI) into a boolean vegetation mask. This is a piece of logic shared by the Watershed and SLIC segmentation pipelines.
 Both algorithms need to separate vegetation vs. not-vegetation before running their respective pipelines
 """
 
@@ -15,6 +15,7 @@ from skimage.morphology import remove_small_objects
 
 from ..types.mask_result import MaskResult
 from ..types.threshold_methods import ThresholdMethod
+from ..types.vegetation_index import VegetationIndex
 from ..features.thresholding import compute_threshold
 
 
@@ -48,9 +49,11 @@ def compute_ndvi_mask(
     min_object_size: Annotated[int, Field(gt=0)] | None = None,
     normalize: bool = False,
     threshold_clip: tuple[float, float] | None = None,
+    index: VegetationIndex = VegetationIndex.NDVI,
 ) -> MaskResult:
     """
-    Segments vegetation from an NDVI raster.
+    Segments vegetation from a vegetation index raster; `index` names which index `ndvi`
+    holds (NDVI by default, or an RGB-only index such as NGRDI/VARI) and is recorded in the result.
 
     `normalize` rescales the NDVI band to [0, 1] via a 2nd-98th percentile stretch before
     thresholding (matching the reference SLIC pipeline's Otsu calibration). `threshold_clip`
@@ -78,7 +81,7 @@ def compute_ndvi_mask(
         mask = remove_small_objects(mask, max_size=min_object_size)
 
     return MaskResult(
-        method="NDVI",
+        index=index,
         mask=mask, 
         threshold=threshold, 
         threshold_method=method_used

@@ -4,6 +4,7 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict
 
 from .threshold_methods import ThresholdMethod
+from .vegetation_index import VegetationIndex
 
 
 class WatershedResult(BaseModel):
@@ -15,6 +16,8 @@ class WatershedResult(BaseModel):
     n_segments: int
     n_markers: int
 
+    # Index the vegetation mask (ndvi_* fields) was computed from
+    vegetation_index: VegetationIndex
     ndvi_mask: np.ndarray
     ndvi_threshold: float | np.ndarray
     ndvi_method: ThresholdMethod

@@ -26,6 +26,7 @@ from ..config import (
 )
 from ..features.ndvi_mask import compute_ndvi_mask
 from ..types.threshold_methods import ThresholdMethod
+from ..types.vegetation_index import VegetationIndex
 from ..types.watershed_result import WatershedResult
 
 
@@ -36,14 +37,18 @@ def segment_watershed(
     ndvi_method: ThresholdMethod = WATERSHED_NDVI_METHOD,
     min_distance: Annotated[int, Field(gt=0)] = WATERSHED_MIN_DISTANCE,
     min_object_size: Annotated[int, Field(gt=0)] | None = NDVI_MASK_MIN_OBJECT_SIZE,
+    index: VegetationIndex = VegetationIndex.NDVI,
 ) -> WatershedResult:
     """
-    Runs the watershed segmentation pipeline.
+    Runs the watershed segmentation pipeline. `ndvi` is the vegetation index raster
+    used for the mask, and `index` names which index it holds.
     """
-    ndvi_result = compute_ndvi_mask(ndvi, method=ndvi_method, min_object_size=min_object_size)
+    ndvi_result = compute_ndvi_mask(
+        ndvi, method=ndvi_method, min_object_size=min_object_size, index=index
+    )
     mask = ndvi_result.mask
     if not mask.any():
-        raise ValueError("NDVI mask is empty; nothing to segment.")
+        raise ValueError(f"{index.value} mask is empty; nothing to segment.")
 
     surface = -rgb2gray(rgb)
 
@@ -64,6 +69,7 @@ def segment_watershed(
         labels=labels,
         n_segments=int(labels.max()),
         n_markers=len(coords),
+        vegetation_index=ndvi_result.index,
         ndvi_mask=mask,
         ndvi_threshold=ndvi_result.threshold,
         ndvi_method=ndvi_result.threshold_method,

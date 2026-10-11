@@ -27,6 +27,7 @@ from ..config import (
 from ..features.ndvi_mask import compute_ndvi_mask, normalize_percentile
 from ..types.slic_result import SlicResult
 from ..types.threshold_methods import ThresholdMethod
+from ..types.vegetation_index import VegetationIndex
 
 
 def normalize_rgb_percentile(rgb: np.ndarray) -> np.ndarray:
@@ -53,9 +54,11 @@ def segment_slic(
     compactness: Annotated[float, Field(gt=0)] = SLIC_COMPACTNESS,
     sigma: Annotated[float, Field(ge=0)] = SLIC_SIGMA,
     min_object_size: Annotated[int, Field(gt=0)] | None = NDVI_MASK_MIN_OBJECT_SIZE,
+    index: VegetationIndex = VegetationIndex.NDVI,
 ) -> SlicResult:
     """
-    Runs the SLIC segmentation pipeline.
+    Runs the SLIC segmentation pipeline. `ndvi` is the vegetation index raster
+    used for the mask, and `index` names which index it holds.
     """
     ndvi_result = compute_ndvi_mask(
         ndvi,
@@ -63,6 +66,7 @@ def segment_slic(
         min_object_size=min_object_size,
         normalize=True,
         threshold_clip=(SLIC_NDVI_OTSU_CLIP_MIN, SLIC_NDVI_OTSU_CLIP_MAX),
+        index=index,
     )
     masked_rgb = apply_mask_rgb(normalize_rgb_percentile(rgb), ndvi_result.mask)
 
@@ -81,6 +85,7 @@ def segment_slic(
         labels=labels,
         n_segments=n_segments_found,
         masked_rgb=masked_rgb,
+        vegetation_index=ndvi_result.index,
         ndvi_mask=ndvi_result.mask,
         ndvi_threshold=ndvi_result.threshold,
         ndvi_method=ndvi_result.threshold_method,

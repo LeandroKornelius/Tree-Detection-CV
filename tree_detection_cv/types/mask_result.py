@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict
-from typing import Literal
 
 from .threshold_methods import ThresholdMethod
+from .vegetation_index import VegetationIndex
 
 
 class MaskResult(BaseModel):
@@ -12,7 +12,7 @@ class MaskResult(BaseModel):
 
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 
-    method: Literal["NDVI", "GRAY", "NGRDI", "VARI", "ExG"]
+    index: VegetationIndex
 
     mask: np.ndarray
 
