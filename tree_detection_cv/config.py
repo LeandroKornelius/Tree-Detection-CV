@@ -1,16 +1,23 @@
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 from loguru import logger
 
+from .types.fusion import (
+    BoundaryParams,
+    ConstrainedParams,
+    FusionMethod,
+    MaxCovParams,
+    RagThresholdParams,
+)
 from .types.threshold_methods import (
-    ThresholdMethod,
     LocalParams,
     MultiotsuParams,
     NiblackParams,
     SauvolaParams,
+    ThresholdMethod,
 )
-
 
 # Load environment variables from .env file if it exists
 load_dotenv()
@@ -29,6 +36,7 @@ MANIFEST_PATH = REFERENCES_DIR / "dataset_manifest.csv"
 MODELS_DIR = PROJ_ROOT / "models"
 REPORTS_DIR = PROJ_ROOT / "reports"
 FIGURES_DIR = REPORTS_DIR / "figures"
+FUSION_REPORTS_DIR = REPORTS_DIR / "fusion"
 
 # Dataset conventions (folder/file layout of dataset_stratified)
 DATASET_SPLITS = ("train", "valid", "test")
@@ -65,6 +73,40 @@ SLIC_SIGMA = 0.5
 
 # Shared by both algorithms: drops NDVI-mask noise blobs at or below this pixel area.
 NDVI_MASK_MIN_OBJECT_SIZE = 500
+
+# Superpixel fusion after SLIC (tree_detection_cv.segmentation.fusion).
+# Values chosen by visual inspection on 4 reference images (one or two per scene); they are not
+# validated against reference crowns. BOUNDARY is the main method, CONSTRAINED the comparison;
+# RAG_THRESHOLD and MAXCOV are kept as documented baselines.
+FUSION_METHOD = FusionMethod.BOUNDARY
+FUSION_PARAMS = {
+    FusionMethod.RAG_THRESHOLD: RagThresholdParams(color_threshold=10.0),
+    FusionMethod.CONSTRAINED: ConstrainedParams(
+        color_threshold=10.0,
+        lightness_weight=0.5,
+        max_std=None,
+        max_std_increase=3.0,
+        max_area=250_000,
+    ),
+    FusionMethod.BOUNDARY: BoundaryParams(
+        valley_threshold=2.0,
+        valley_sigma=3.0,
+        color_threshold=25.0,
+        lightness_weight=0.5,
+        max_std_increase=None,
+        max_area=250_000,
+    ),
+    FusionMethod.MAXCOV: MaxCovParams(eps_max=40.0, eps_step=1.0, max_layer_size=20_000),
+}
+
+# Area protocols (min, max) in pixels for 1000 x 1000 tiles, as in the TCC1 report (Table 3.1).
+AREA_PROTOCOLS = {
+    "P1": (1_000, 30_000),
+    "P2": (2_000, 80_000),
+    "P3": (1_500, 150_000),
+    "P4": (3_500, 50_000),
+}
+REFERENCE_PROTOCOL = "P2"
 
 logger.configure(extra={"image": ""})
 
