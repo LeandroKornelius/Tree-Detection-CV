@@ -78,6 +78,12 @@ def _run(
     overrides: ThresholdOverrides | None,
 ) -> float | np.ndarray:
     kwargs = _resolve_kwargs(method, overrides)
+    if method is ThresholdMethod.LI and "tolerance" not in kwargs:
+        # threshold_li can oscillate forever on large float images; stop at 1e-4 of the range
+        array = np.asarray(array, dtype=np.float64)
+        span = float(np.nanmax(array) - np.nanmin(array))
+        if span > 0:
+            kwargs["tolerance"] = span * 1e-4
     result = THRESHOLD_METHODS[method](array, **kwargs)
     if method.is_local or method.is_multilevel:
         return np.asarray(result)
