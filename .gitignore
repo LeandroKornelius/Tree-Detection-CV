@@ -1,7 +1,9 @@
 # Data
+data/
 data/raw/
 data/interim/
 data/processed/
+data/external/
 
 # Output experimentos jupyters
 notebooks/output_experimentos/

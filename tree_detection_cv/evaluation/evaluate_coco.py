@@ -24,13 +24,13 @@ figures/ with --figures N.
 
 Usage:
     # Kakadu (all species categories are trees), 30 random tiles, annotated area only
-    python -m tree_detection_cv.segmentation.evaluate_coco --coco data/external/kakadu --gsd-m 0.02 \\
+    python -m tree_detection_cv.evaluation.evaluate_coco --coco data/external/kakadu --gsd-m 0.02 \\
         --sample 30 --region hull --out-dir data/interim/kakadu_eval --surface distance --min-distance-m 2
     # OAM-TCD per-tile annotations, "canopy" groups ignored
-    python -m tree_detection_cv.segmentation.evaluate_coco --coco data/external/oam_tcd/annotations \\
+    python -m tree_detection_cv.evaluation.evaluate_coco --coco data/external/oam_tcd/annotations \\
         --images-dir data/external/oam_tcd/images --ignore-category canopy --groups groups.csv
     # Inspect a dataset (categories, images, annotations) without evaluating
-    python -m tree_detection_cv.segmentation.evaluate_coco --coco data/external/kakadu --inspect
+    python -m tree_detection_cv.evaluation.evaluate_coco --coco data/external/kakadu --inspect
 """
 
 from __future__ import annotations

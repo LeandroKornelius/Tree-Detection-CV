@@ -31,10 +31,10 @@ Outputs in data/interim/idtrees_eval/:
     figures/       optional panels for the best configuration (--figures N)
 
 Usage:
-    python -m tree_detection_cv.segmentation.evaluate_idtrees
-    python -m tree_detection_cv.segmentation.evaluate_idtrees --site OSBS --figures 6
-    python -m tree_detection_cv.segmentation.evaluate_idtrees --index ngrdi --min-distance-m 1.5
-    python -m tree_detection_cv.segmentation.evaluate_idtrees --images-file subset.txt --out-dir data/interim/idtrees_subset
+    python -m tree_detection_cv.evaluation.evaluate_idtrees
+    python -m tree_detection_cv.evaluation.evaluate_idtrees --site OSBS --figures 6
+    python -m tree_detection_cv.evaluation.evaluate_idtrees --index ngrdi --min-distance-m 1.5
+    python -m tree_detection_cv.evaluation.evaluate_idtrees --images-file subset.txt --out-dir data/interim/idtrees_subset
 """
 
 from __future__ import annotations

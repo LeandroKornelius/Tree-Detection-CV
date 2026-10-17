@@ -17,18 +17,18 @@ import numpy as np
 from tqdm import tqdm
 import typer
 
-from ..config import INTERIM_DATA_DIR, PROCESSED_DATA_DIR
-from ..data.dataset import find_paired_record, get_dataset
-from ..features.vegetation_index import RGB_INDEX_FUNCTIONS
-from ..types.area_protocol import DEFAULT_AREA_PROTOCOLS, AreaProtocol
-from ..types.image_record import ImageRecord
-from ..types.image_types import ImageTypeEnum, strip_image_type_suffix
-from ..types.segmentation_types import SegmentationAlgorithm
-from ..types.vegetation_index import VegetationIndex
-from . import plots
-from .filter_by_protocol import filter_by_protocols
-from .slic import segment_slic
-from .watershed import segment_watershed
+from .config import INTERIM_DATA_DIR, PROCESSED_DATA_DIR
+from .data.dataset import find_paired_record, get_dataset
+from .features.vegetation_index import RGB_INDEX_FUNCTIONS
+from .postprocessing.filter_by_protocol import filter_by_protocols
+from .segmentation.slic import segment_slic
+from .segmentation.watershed import segment_watershed
+from .types.area_protocol import DEFAULT_AREA_PROTOCOLS, AreaProtocol
+from .types.image_record import ImageRecord
+from .types.image_types import ImageTypeEnum, strip_image_type_suffix
+from .types.segmentation_types import SegmentationAlgorithm
+from .types.vegetation_index import VegetationIndex
+from .visualization import plots
 
 app = typer.Typer()
 

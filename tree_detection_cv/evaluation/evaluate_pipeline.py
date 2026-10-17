@@ -3,7 +3,7 @@ Evaluates the project's OWN watershed pipeline on the OAM-TCD tiles, exactly as 
 
     vegetation index -> segment_watershed (segmentation/watershed.py, with its compute_ndvi_mask,
     threshold method, min_distance and min_object_size from config.py)
-    -> filter_by_protocols (segmentation/filter_by_protocol.py, every AreaProtocol in
+    -> filter_by_protocols (postprocessing/filter_by_protocol.py, every AreaProtocol in
        DEFAULT_AREA_PROTOCOLS) -> comparison with the annotated trees
 
 Nothing of the pipeline is re-implemented here: the script only feeds it the index raster and
@@ -28,10 +28,10 @@ Outputs in data/interim/pipeline_eval/ (or --out-dir): pixel.csv, instances.csv,
 partial/ (resume), figures/ with --figures.
 
 Usage:
-    python -m tree_detection_cv.segmentation.evaluate_pipeline --groups groups.csv --figures 99
-    python -m tree_detection_cv.segmentation.evaluate_pipeline --groups groups.csv --drone-gsd-cm 2.5 \\
+    python -m tree_detection_cv.evaluation.evaluate_pipeline --groups groups.csv --figures 99
+    python -m tree_detection_cv.evaluation.evaluate_pipeline --groups groups.csv --drone-gsd-cm 2.5 \\
         --out-dir data/interim/pipeline_eval_scaled
-    python -m tree_detection_cv.segmentation.evaluate_pipeline --groups groups.csv --method otsu --method li
+    python -m tree_detection_cv.evaluation.evaluate_pipeline --groups groups.csv --method otsu --method li
 """
 
 from __future__ import annotations
@@ -57,11 +57,11 @@ def _cli():
 
     from .. import config
     from ..config import EXTERNAL_DATA_DIR, INTERIM_DATA_DIR
+    from ..postprocessing.filter_by_protocol import filter_by_area
+    from ..segmentation.watershed import segment_watershed
     from ..types.area_protocol import DEFAULT_AREA_PROTOCOLS
     from ..types.threshold_methods import ThresholdMethod
     from .eval_masks import compute_index
-    from .filter_by_protocol import filter_by_area
-    from .watershed import segment_watershed
 
     app = typer.Typer()
     oam_dir = EXTERNAL_DATA_DIR / "oam_tcd"

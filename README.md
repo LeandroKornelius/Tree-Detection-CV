@@ -18,9 +18,9 @@ NDVI mask -> segmentation (Watershed and/or SLIC) -> area-protocol filtering
 2. **Segmentation** — two algorithms turn the vegetation mask into candidate tree-crown regions:
    - **Watershed** ([`segmentation/watershed.py`](tree_detection_cv/segmentation/watershed.py)): grayscale image restricted to vegetation → binarized → distance transform → local-maxima markers → watershed.
    - **SLIC** ([`segmentation/slic.py`](tree_detection_cv/segmentation/slic.py)): RGB image restricted to vegetation → SLIC superpixels.
-3. **Area-protocol filtering** ([`segmentation/filter_by_protocol.py`](tree_detection_cv/segmentation/filter_by_protocol.py)) — keeps only segments whose pixel area falls inside one of several named bounds (`P1`–`P4`, from conservative to liberal), defined in [`types/area_protocol.py`](tree_detection_cv/types/area_protocol.py).
+3. **Area-protocol filtering** ([`postprocessing/filter_by_protocol.py`](tree_detection_cv/postprocessing/filter_by_protocol.py)) — keeps only segments whose pixel area falls inside one of several named bounds (`P1`–`P4`, from conservative to liberal), defined in [`types/area_protocol.py`](tree_detection_cv/types/area_protocol.py).
 
-Both algorithms and the filtering protocols are orchestrated end to end by [`segmentation/pipeline.py`](tree_detection_cv/segmentation/pipeline.py).
+Both algorithms and the filtering protocols are orchestrated end to end by [`pipeline.py`](tree_detection_cv/pipeline.py).
 
 ## Getting started
 
@@ -48,16 +48,16 @@ This fetches `dataset_stratified.zip` from Google Drive and unpacks it into `dat
 ### Running the segmentation pipeline
 
 ```bash
-uv run python -m tree_detection_cv.segmentation.pipeline # process only the images contained on the manifest
+uv run python -m tree_detection_cv.pipeline # process only the images contained on the manifest
 ```
 
 Useful options:
 
 ```bash
-uv run python -m tree_detection_cv.segmentation.pipeline --help
-uv run python -m tree_detection_cv.segmentation.pipeline --algorithm watershed # runs only the watershed pipeline
-uv run python -m tree_detection_cv.segmentation.pipeline --algorithm slic # runs only the slic pipeline
-uv run python -m tree_detection_cv.segmentation.pipeline --no-manifest-only   # process every image on disk, not just the manifest
+uv run python -m tree_detection_cv.pipeline --help
+uv run python -m tree_detection_cv.pipeline --algorithm watershed # runs only the watershed pipeline
+uv run python -m tree_detection_cv.pipeline --algorithm slic # runs only the slic pipeline
+uv run python -m tree_detection_cv.pipeline --no-manifest-only   # process every image on disk, not just the manifest
 ```
 
 For each processed image, the pipeline writes:

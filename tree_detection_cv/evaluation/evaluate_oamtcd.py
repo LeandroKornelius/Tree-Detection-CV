@@ -37,9 +37,9 @@ Groups: --groups groups.csv with columns image_id,group (e.g. natural / anthropi
 Without it, the group is "cerrado" / "other" from metadata.csv when available.
 
 Usage:
-    python -m tree_detection_cv.segmentation.evaluate_oamtcd --image-id 564 --image-id 339 ...
-    python -m tree_detection_cv.segmentation.evaluate_oamtcd --groups groups.csv --figures 4
-    python -m tree_detection_cv.segmentation.evaluate_oamtcd --surface distance --min-distance-m 2
+    python -m tree_detection_cv.evaluation.evaluate_oamtcd --image-id 564 --image-id 339 ...
+    python -m tree_detection_cv.evaluation.evaluate_oamtcd --groups groups.csv --figures 4
+    python -m tree_detection_cv.evaluation.evaluate_oamtcd --surface distance --min-distance-m 2
 
 Each tile is saved in out_dir/partial/ as soon as it is done: if the run stops, running the same
 command again resumes from the next tile (--overwrite recomputes everything).
