@@ -55,7 +55,6 @@ def segment_slic(
     n_segments: Annotated[int, Field(gt=0)] = SLIC_N_SEGMENTS,
     compactness: Annotated[float, Field(gt=0)] = SLIC_COMPACTNESS,
     sigma: Annotated[float, Field(ge=0)] = SLIC_SIGMA,
-    min_object_size: Annotated[int, Field(gt=0)] | None = VEGETATION_MASK_MIN_OBJECT_SIZE,
     index: VegetationIndex = VegetationIndex.NDVI,
     threshold_params: ThresholdOverrides | None = None,
 ) -> SlicResult:
@@ -72,7 +71,6 @@ def segment_slic(
     mask_result = compute_vegetation_mask(
         index_raster,
         method=threshold_method,
-        min_object_size=min_object_size,
         normalize=True,
         threshold_clip=(SLIC_THRESHOLD_CLIP_MIN, SLIC_THRESHOLD_CLIP_MAX),
         index=index,

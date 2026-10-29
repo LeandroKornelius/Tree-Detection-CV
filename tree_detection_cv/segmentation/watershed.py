@@ -21,7 +21,6 @@ from skimage.feature import peak_local_max
 from skimage.segmentation import watershed as skimage_watershed
 
 from ..config import (
-    VEGETATION_MASK_MIN_OBJECT_SIZE,
     WATERSHED_MIN_DISTANCE,
     WATERSHED_THRESHOLD_METHOD,
 )
@@ -39,7 +38,6 @@ def segment_watershed(
     index_raster: np.ndarray | None = None,
     threshold_method: ThresholdMethod = WATERSHED_THRESHOLD_METHOD,
     min_distance: Annotated[int, Field(gt=0)] = WATERSHED_MIN_DISTANCE,
-    min_object_size: Annotated[int, Field(gt=0)] | None = VEGETATION_MASK_MIN_OBJECT_SIZE,
     index: VegetationIndex = VegetationIndex.NDVI,
     threshold_params: ThresholdOverrides | None = None,
 ) -> WatershedResult:
@@ -56,7 +54,6 @@ def segment_watershed(
     mask_result = compute_vegetation_mask(
         index_raster,
         method=threshold_method,
-        min_object_size=min_object_size,
         index=index,
         threshold_params=threshold_params,
     )

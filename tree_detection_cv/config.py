@@ -64,9 +64,6 @@ SLIC_N_SEGMENTS = 300
 SLIC_COMPACTNESS = 10.0
 SLIC_SIGMA = 0.5
 
-# Shared by both algorithms: drops vegetation-mask noise blobs at or below this pixel area.
-VEGETATION_MASK_MIN_OBJECT_SIZE = 500
-
 # StarShaper Filter
 CROWN_FILTER_N_RAYS = 32            # number of rays
 CROWN_FILTER_RAY_STEP = 0.5         # Δ, pixels

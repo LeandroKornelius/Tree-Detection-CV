@@ -13,7 +13,6 @@ from typing import Annotated
 
 import numpy as np
 from pydantic import ConfigDict, Field, validate_call
-from skimage.morphology import remove_small_objects
 
 from ..types.mask_result import MaskResult
 from ..types.threshold_methods import ThresholdMethod
@@ -51,7 +50,6 @@ def compute_vegetation_mask(
     index_raster: np.ndarray,
     method: ThresholdMethod = ThresholdMethod.OTSU,
     fallback_method: ThresholdMethod = ThresholdMethod.OTSU,
-    min_object_size: Annotated[int, Field(gt=0)] | None = None,
     normalize: bool = False,
     threshold_clip: tuple[float, float] | None = None,
     index: VegetationIndex = VegetationIndex.NDVI,
@@ -95,9 +93,6 @@ def compute_vegetation_mask(
             threshold = float(threshold)
 
     mask = index_raster >= threshold
-
-    if min_object_size is not None:
-        mask = remove_small_objects(mask, max_size=min_object_size)
 
     return MaskResult(
         index=index,
