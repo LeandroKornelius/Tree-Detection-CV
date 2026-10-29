@@ -55,7 +55,7 @@ from ..types.image_types import ImageTypeEnum
 from ..types.slic_result import SlicResult
 from ..visualization.fusion import fusion_panel
 from .fusion import merge_segments, resolve_params
-from .slic import segment_slic
+from .slic import segment_slic_legacy as segment_slic
 
 app = typer.Typer()
 
@@ -130,8 +130,8 @@ def prepare(record: ImageRecord, cache: dict | None = None) -> tuple[np.ndarray,
     """Reads RGB + paired NDVI and runs SLIC. With `cache`, each image is segmented only once."""
     if cache is not None and record.file_name in cache:
         return cache[record.file_name]
-    rgb = read_raster(record_path(record))
-    ndvi = read_raster(record_path(find_paired_record(record, ImageTypeEnum.NDVI)))
+    rgb = record.load()
+    ndvi = find_paired_record(record, ImageTypeEnum.NDVI).load()
     out = (rgb, segment_slic(rgb, ndvi))
     if cache is not None:
         cache[record.file_name] = out
