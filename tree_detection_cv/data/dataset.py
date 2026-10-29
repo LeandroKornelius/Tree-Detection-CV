@@ -95,6 +95,11 @@ def iter_all_images(
                 )
 
 
+def _optional_str(value) -> str | None:
+    """Empty manifest cells come back from pandas as NaN, which ImageRecord rejects as a string."""
+    return None if pd.isna(value) else str(value)
+
+
 def iter_manifest_images(
     image_type: ImageTypeEnum,
     manifest_path: Path = MANIFEST_PATH,
@@ -117,9 +122,9 @@ def iter_manifest_images(
             file_type=image_path.suffix,
             file_split=split,
             file_image_type=image_type,
-            scene_type=row.scene_type,
+            scene_type=_optional_str(row.scene_type),
             in_report_subset=row.in_report_subset,
-            notes=row.notes,
+            notes=_optional_str(row.notes),
         )
 
 

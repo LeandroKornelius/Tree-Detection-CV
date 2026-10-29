@@ -156,3 +156,15 @@ def sequential(labels: np.ndarray) -> np.ndarray:
 
 def n_segments(labels: np.ndarray) -> int:
     return int(np.unique(labels[labels > 0]).size)
+
+def smooth_within(values: np.ndarray, mask: np.ndarray, sigma: float) -> np.ndarray:
+    """
+    Gaussian smoothing of `values` using only the pixels inside `mask` (normalised convolution):
+    background pixels do not darken the crowns' edges. Outside the mask the result is 0.
+    sigma <= 0 returns `values` unchanged inside the mask.
+    """
+    if sigma <= 0:
+        return np.where(mask, values, 0.0)
+    num = ndi.gaussian_filter(np.where(mask, values, 0.0), sigma)
+    den = ndi.gaussian_filter(mask.astype(float), sigma)
+    return np.where(mask, num / np.maximum(den, 1e-12), 0.0)

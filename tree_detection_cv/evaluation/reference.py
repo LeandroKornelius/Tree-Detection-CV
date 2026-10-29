@@ -1,12 +1,6 @@
 """
-Evaluation of a segmentation against reference annotations.
-
-Two kinds of reference are supported:
-    * instance masks (one integer per crown, 0 = background): pixel IoU;
-    * bounding boxes (e.g. the YOLO labels of the dataset): box IoU between each reference box
-      and the bounding box of each segment. Crowns are irregular, so box IoU is an approximation
-      of crown overlap; it is meant to compare methods under the same rule, not as an absolute
-      accuracy.
+Evaluation of a segmentation against reference crown masks (one integer per crown,
+0 = background), e.g. the delineated crowns of a public benchmark: pixel IoU.
 
 Matching is one-to-one (Hungarian assignment on IoU) and a match counts when IoU >= iou_min.
 `labels` is normally already filtered by an area protocol (segments outside it set to 0).
@@ -14,11 +8,8 @@ Matching is one-to-one (Hungarian assignment on IoU) and a match counts when IoU
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 from scipy.optimize import linear_sum_assignment
-from skimage.measure import regionprops
 
 
 def _match(iou: np.ndarray, iou_min: float) -> tuple[int, np.ndarray]:
@@ -44,9 +35,6 @@ def _scores(n_ref: int, n_pred: int, tp: int, matched: np.ndarray) -> dict:
         "f1": round(f1, 4),
         "mean_matched_iou": round(float(matched.mean()), 4) if matched.size else 0.0,
     }
-
-
-# ── Instance masks ────────────────────────────────────────────────────────────
 
 
 def evaluate_against_masks(
@@ -84,90 +72,4 @@ def evaluate_against_masks(
         "best_iou_mean": round(float(iou.max(axis=1).mean()), 4),
         "over_segmentation": round(float((inside > 0.5).sum(axis=1).mean()), 3),
         "under_segmentation": round(float(((covers > 0.2).sum(axis=0) >= 2).mean()), 4),
-    }
-
-
-# ── Bounding boxes (YOLO) ─────────────────────────────────────────────────────
-
-
-def load_yolo_boxes(
-    path: Path, height: int, width: int, classes: set[int] | None = None
-) -> np.ndarray:
-    """
-    Reads a YOLO label file (`class cx cy w h`, normalised to [0, 1]) and returns pixel boxes
-    (row0, col0, row1, col1) as floats, shape (n, 4). `classes` filters by class id.
-    """
-    boxes = []
-    for line in Path(path).read_text().splitlines():
-        parts = line.split()
-        if len(parts) < 5:
-            continue
-        cls, cx, cy, w, h = int(float(parts[0])), *map(float, parts[1:5])
-        if classes is not None and cls not in classes:
-            continue
-        boxes.append(
-            [
-                (cy - h / 2) * height,
-                (cx - w / 2) * width,
-                (cy + h / 2) * height,
-                (cx + w / 2) * width,
-            ]
-        )
-    return np.asarray(boxes, dtype=float).reshape(-1, 4)
-
-
-def segment_boxes(labels: np.ndarray) -> np.ndarray:
-    """Bounding boxes (row0, col0, row1, col1) of every segment, in regionprops order."""
-    return np.asarray([p.bbox for p in regionprops(labels)], dtype=float).reshape(-1, 4)
-
-
-def box_iou(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Pairwise IoU between boxes a (n, 4) and b (m, 4), format (row0, col0, row1, col1)."""
-    r0 = np.maximum(a[:, None, 0], b[None, :, 0])
-    c0 = np.maximum(a[:, None, 1], b[None, :, 1])
-    r1 = np.minimum(a[:, None, 2], b[None, :, 2])
-    c1 = np.minimum(a[:, None, 3], b[None, :, 3])
-    inter = np.clip(r1 - r0, 0, None) * np.clip(c1 - c0, 0, None)
-    area_a = (a[:, 2] - a[:, 0]) * (a[:, 3] - a[:, 1])
-    area_b = (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1])
-    return inter / (area_a[:, None] + area_b[None, :] - inter)
-
-
-def evaluate_against_boxes(labels: np.ndarray, boxes: np.ndarray, iou_min: float = 0.5) -> dict:
-    """
-    Box-level comparison with reference boxes.
-
-    Besides precision / recall / F1 and the mean box IoU of matched pairs:
-        segments_per_box   mean number of segments whose centroid lies inside each box
-                           (over-segmentation: ideal ~1)
-        boxes_per_segment  share of segments whose box contains the centres of >= 2 reference
-                           boxes (under-segmentation: ideal ~0)
-    """
-    props = regionprops(labels)
-    pred = segment_boxes(labels)
-    n_ref, n_pred = len(boxes), len(pred)
-    if n_ref == 0 or n_pred == 0:
-        return _scores(n_ref, n_pred, 0, np.empty(0)) | {
-            "segments_per_box": np.nan,
-            "boxes_per_segment": np.nan,
-        }
-    tp, matched = _match(box_iou(boxes, pred), iou_min)
-
-    cent = np.asarray([p.centroid for p in props])
-    in_box = (
-        (cent[None, :, 0] >= boxes[:, None, 0])
-        & (cent[None, :, 0] < boxes[:, None, 2])
-        & (cent[None, :, 1] >= boxes[:, None, 1])
-        & (cent[None, :, 1] < boxes[:, None, 3])
-    )
-    centres = np.stack([(boxes[:, 0] + boxes[:, 2]) / 2, (boxes[:, 1] + boxes[:, 3]) / 2], 1)
-    holds = (
-        (centres[None, :, 0] >= pred[:, None, 0])
-        & (centres[None, :, 0] < pred[:, None, 2])
-        & (centres[None, :, 1] >= pred[:, None, 1])
-        & (centres[None, :, 1] < pred[:, None, 3])
-    )
-    return _scores(n_ref, n_pred, tp, matched) | {
-        "segments_per_box": round(float(in_box.sum(axis=1).mean()), 3),
-        "boxes_per_segment": round(float((holds.sum(axis=1) >= 2).mean()), 4),
     }

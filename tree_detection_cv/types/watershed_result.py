@@ -25,5 +25,9 @@ class WatershedResult(BaseModel):
     # Inverted grayscale flooded by watershed
     surface: np.ndarray
 
-    # Distance transform of the NDVI mask; its peaks are the markers
+    # Distance transform (smoothed) of the marker mask; its peaks are the markers
     distance: np.ndarray
+
+    # Solid crown shape the markers are taken from and the flooding runs over (the NDVI mask
+    # closed and with holes filled); equals ndvi_mask when the marker settings are all 0
+    marker_mask: np.ndarray | None = None

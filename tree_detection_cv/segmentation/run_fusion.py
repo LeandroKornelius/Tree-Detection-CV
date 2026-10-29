@@ -16,8 +16,6 @@ Outputs (reports/fusion/<tag>/):
     params.json            method, parameters and SLIC settings of the run
 and reports/fusion/summary_all.csv, which accumulates every tag (a re-run replaces its rows).
 
-Reference metrics: when a YOLO label file exists next to the RGB image (<split>/labels/<name>.txt),
-the candidates of the reference protocol are matched against those boxes.
 """
 
 from __future__ import annotations
@@ -48,9 +46,6 @@ from ..config import (
 )
 from ..data.dataset import find_paired_record, get_dataset
 from ..evaluation import (
-    evaluate_against_boxes,
-    filter_by_area,
-    load_yolo_boxes,
     segment_table,
     summary_indicators,
 )
@@ -92,10 +87,6 @@ def read_raster(path: Path) -> np.ndarray:
     with rasterio.open(path) as src:
         data = src.read()
     return data[0] if data.shape[0] == 1 else np.moveaxis(data[:3], 0, -1)
-
-
-def yolo_path(record: ImageRecord, dataset_dir: Path = DATASET_DIR) -> Path:
-    return record_path(record, dataset_dir).parent.parent / "labels" / f"{record.file_name}.txt"
 
 
 def _parse_overrides(items: list[str]) -> dict:
@@ -155,7 +146,6 @@ def run_fusion(
     protocol: str = REFERENCE_PROTOCOL,
     panels: bool = True,
     keep_figures: bool = False,
-    iou_min: float = 0.5,
     cache: dict | None = None,
 ) -> tuple[pd.DataFrame, dict[str, FusionResult]]:
     """
@@ -194,7 +184,7 @@ def run_fusion(
     rows, results = [], {}
     lo, hi = AREA_PROTOCOLS[protocol]
     for record in tqdm(records, desc=tag):
-        rgb, slic = prepare(record, cache)
+        _, slic = prepare(record, cache)
         result = merge_segments(slic.masked_rgb, slic.labels, method, params)
         results[record.file_name] = result
 
@@ -215,14 +205,6 @@ def run_fusion(
             **summary_indicators(table, getattr(params, "max_area", None)),
             **{f"info_{k}": v for k, v in result.info.items()},
         }
-        boxes_file = yolo_path(record)
-        if boxes_file.exists():
-            boxes = load_yolo_boxes(boxes_file, *rgb.shape[:2])
-            candidates = filter_by_area(result.labels, lo, hi)
-            row |= {
-                f"ref_{k}": v
-                for k, v in evaluate_against_boxes(candidates, boxes, iou_min).items()
-            }
         rows.append(row)
 
         if panels:
@@ -261,12 +243,6 @@ COMPARISON_COLUMNS = [
     "solidity_weighted",
     "pct_area_irregular",
     f"candidates_{REFERENCE_PROTOCOL}",
-    "ref_precision",
-    "ref_recall",
-    "ref_f1",
-    "ref_mean_matched_iou",
-    "ref_segments_per_box",
-    "ref_boxes_per_segment",
     "time_s",
 ]
 
@@ -301,7 +277,6 @@ def run(
     limit: Annotated[int | None, typer.Option(help="At most this many images.")] = None,
     manifest_only: Annotated[bool, typer.Option(help="Only images of the manifest.")] = True,
     panels: Annotated[bool, typer.Option(help="Save an inspection panel per image.")] = True,
-    iou_min: Annotated[float, typer.Option(help="IoU for a match against YOLO boxes.")] = 0.5,
 ) -> None:
     """Runs SLIC + the fusion method on every image and saves labels, tables and panels."""
     if protocol not in AREA_PROTOCOLS:
@@ -313,7 +288,6 @@ def run(
         tag=tag,
         protocol=protocol,
         panels=panels,
-        iou_min=iou_min,
     )
 
 

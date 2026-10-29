@@ -4,7 +4,6 @@ MaxCov-merging: global superpixel merging via Set Maximum Coverage.
 Reference: Yang, X., Zhang, Z., Zhang, L., Fan, X., Ye, Q., Fu, L. (2024). Global
 superpixel-merging via set maximum coverage. Engineering Applications of Artificial Intelligence,
 127, 107212. https://doi.org/10.1016/j.engappai.2023.107212
-Authors' code (MATLAB/C++): https://github.com/xbyang1000/Region-merging
 
 Algorithm 1 (one tolerance eps):
     * Bottom-up virtual merging (Eq. 9, as in RegionMerge.cpp): a region S of layer l gains an
@@ -32,7 +31,7 @@ Declared differences from the authors' implementation:
 from __future__ import annotations
 
 import numpy as np
-
+from scipy.sparse import csr_matrix
 from ._regions import adjacency_dict, as_unit_rgb, region_sums, sequential
 
 
@@ -58,27 +57,71 @@ def _virtual_layers(units, adj, color, tol, max_layer_size):
     return layers, truncated
 
 
+_BLOCK = 128  # rows of the distance matrix held in memory at a time
+
+
+def _distances_to(means: np.ndarray, rows) -> np.ndarray:
+    """
+    Colour distances from the candidates in `rows` to every candidate, shape (len(rows), k).
+    Channel-by-channel sum of squares, the same arithmetic as np.linalg.norm(axis=-1) on the
+    dense (k, k) matrix (so ties resolve identically), without its slow small-axis reduction.
+    """
+    sub = means[rows]
+    acc = None
+    for c in range(means.shape[1]):
+        d = sub[:, c][:, None] - means[:, c][None, :]
+        acc = d * d if acc is None else acc + d * d
+    return np.sqrt(acc)
+
+
 def _longest_and_shortest(candidates, color):
-    if len(candidates) == 1:
+    """
+    Longest-and-shortest selection (Algorithm 1), streamed: identical result to the dense
+    O(k^2) formulation, but only (_BLOCK, k) distance rows exist at once.
+    """
+    k = len(candidates)
+    if k == 1:
         return [candidates[0]]
     means = np.array([np.mean([color[u] for u in c], axis=0) for c in candidates])
-    dist = np.linalg.norm(means[:, None, :] - means[None, :, :], axis=-1)
-    k = len(candidates)
-    disjoint = np.array(
-        [[i != j and not (candidates[i] & candidates[j]) for j in range(k)] for i in range(k)]
-    )
-    if not disjoint.any():
+
+    # Sparse candidate x unit incidence: two candidates intersect iff they share a unit.
+    units = sorted(set().union(*candidates))
+    col = {u: i for i, u in enumerate(units)}
+    rows_idx = [i for i, c in enumerate(candidates) for _ in c]
+    cols_idx = [col[u] for c in candidates for u in c]
+    inc = csr_matrix((np.ones(len(rows_idx)), (rows_idx, cols_idx)), shape=(k, len(units)))
+
+    # Longest: the disjoint pair with the largest distance (first in row-major order on ties).
+    best, pair = -1.0, None
+    for start in range(0, k, _BLOCK):
+        rows = np.arange(start, min(start + _BLOCK, k))
+        overlap = (inc[rows] @ inc.T).toarray() > 0
+        overlap[np.arange(len(rows)), rows] = True  # i == j is never a pair
+        block = np.where(overlap, -1.0, _distances_to(means, rows))
+        flat = int(np.argmax(block))
+        if block.flat[flat] > best:
+            best = float(block.flat[flat])
+            pair = (int(rows[flat // k]), int(flat % k))
+    if pair is None:
         return [candidates[0]]
-    i, j = np.unravel_index(np.argmax(np.where(disjoint, dist, -1.0)), dist.shape)
+
+    # Shortest: by increasing distance to the chosen ones, keep every candidate disjoint from
+    # all chosen so far (ties: lowest index, as min() over the remaining list).
+    i, j = pair
     chosen = [i, j]
     used = set(candidates[i]) | set(candidates[j])
-    rest = [r for r in range(k) if r not in (i, j)]
-    while rest:
-        r = min(rest, key=lambda x: dist[chosen, x].min())
-        rest.remove(r)
+    remaining = np.ones(k, dtype=bool)
+    remaining[[i, j]] = False
+    nearest = _distances_to(means, [i, j]).min(axis=0)
+    nearest[~remaining] = np.inf
+    for _ in range(k - 2):
+        r = int(np.argmin(nearest))  # removed candidates hold inf; ties -> lowest index
+        remaining[r] = False
+        nearest[r] = np.inf
         if not (candidates[r] & used):
             chosen.append(r)
             used |= candidates[r]
+            np.minimum(nearest, _distances_to(means, [r])[0], out=nearest, where=remaining)
     return [candidates[c] for c in chosen]
 
 

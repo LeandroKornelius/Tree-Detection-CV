@@ -12,10 +12,8 @@ import pytest
 from scipy import ndimage as ndi
 
 from tree_detection_cv.evaluation import (
-    evaluate_against_boxes,
     evaluate_against_masks,
     filter_by_area,
-    load_yolo_boxes,
     shape_solidity,
 )
 from tree_detection_cv.segmentation.fusion import merge_segments
@@ -233,12 +231,3 @@ def test_mask_metrics_perfect_and_merged():
     # the merged segment overlaps each crown with IoU = 0.5: it can match only one of them
     assert res["recall"] == 0.5 and res["under_segmentation"] == 1
 
-
-def test_box_metrics(tmp_path):
-    labels = np.zeros((100, 100), dtype=np.int32)
-    labels[10:40, 10:40], labels[60:90, 60:90] = 1, 2
-    f = tmp_path / "img.txt"
-    f.write_text("0 0.25 0.25 0.3 0.3\n0 0.75 0.75 0.3 0.3\n")
-    boxes = load_yolo_boxes(f, 100, 100)
-    res = evaluate_against_boxes(labels, boxes)
-    assert res["f1"] == 1 and res["segments_per_box"] == 1 and res["boxes_per_segment"] == 0

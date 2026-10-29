@@ -22,7 +22,9 @@ VARI_MIN_RELATIVE_DENOMINATOR = 0.05
 
 def _split_rgb(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Returns the R, G, B channels of `rgb` as float32 arrays."""
-    rgb = np.squeeze(rgb)
+    rgb = np.asarray(rgb)
+    if rgb.ndim == 4 and rgb.shape[0] == 1:  # drop a leading batch axis only: np.squeeze would also
+        rgb = rgb[0]                          # drop a spatial axis of size 1 (1-px-wide crops)
     if rgb.ndim != 3 or rgb.shape[-1] < 3:
         raise ValueError(f"Expected an RGB image with a trailing 3-channel axis, got shape {rgb.shape}")
 
@@ -89,8 +91,34 @@ def compute_exg(rgb: np.ndarray) -> np.ndarray:
     return exg.astype(np.float32)
 
 
-# Indices computed directly from the RGB image (NDVI instead needs its paired raster)
+# Indices computed directly from the RGB image (NDVI and NDRE instead need their paired raster)
 RGB_INDEX_FUNCTIONS: dict[VegetationIndex, Callable[[np.ndarray], np.ndarray]] = {
     VegetationIndex.NGRDI: compute_ngrdi,
     VegetationIndex.VARI: compute_vari,
+    VegetationIndex.EXG: compute_exg,
 }
+
+
+def compute_vegetation_index(
+    index: VegetationIndex,
+    rgb: np.ndarray,
+    ndvi: np.ndarray | None = None,
+    ndre: np.ndarray | None = None,
+) -> np.ndarray:
+    """
+    Returns `index` as a float32 raster with the RGB's height and width.
+
+    RGB-only indices are computed from `rgb` (any scale: the ratios are scale invariant). NDVI and
+    NDRE are taken from the paired raster (uint8 drone encoding converted to [-1, 1]).
+    """
+    from .ndvi_mask import ensure_ndvi_float32  # local import: ndvi_mask imports this module's types
+
+    if index.is_rgb_only:
+        return RGB_INDEX_FUNCTIONS[index](rgb)
+    raster = {VegetationIndex.NDVI: ndvi, VegetationIndex.NDRE: ndre}[index]
+    if raster is None:
+        raise ValueError(f"{index.value} needs its paired raster")
+    out = np.squeeze(ensure_ndvi_float32(raster))
+    if out.shape != rgb.shape[:2]:
+        raise ValueError(f"{index.value} raster {out.shape} does not match RGB {rgb.shape[:2]}")
+    return out

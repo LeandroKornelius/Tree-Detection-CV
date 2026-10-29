@@ -35,12 +35,14 @@ from ...types.fusion import (
     FusionParams,
     FusionResult,
     MaxCovParams,
+    PersistenceParams,
     RagThresholdParams,
 )
 from ._regions import n_segments, sequential, validate_inputs
 from .boundary import merge_boundary
 from .constrained import merge_constrained
 from .maxcov import merge_maxcov
+from .persistence import merge_persistence
 from .rag_threshold import merge_rag_threshold
 
 __all__ = ["default_params", "merge_segments", "resolve_params"]
@@ -105,6 +107,9 @@ def merge_segments(
     elif method is FusionMethod.MAXCOV:
         assert isinstance(params, MaxCovParams)
         out, info = merge_maxcov(rgb, labels, **params.model_dump())
+    elif method is FusionMethod.PERSISTENCE:
+        assert isinstance(params, PersistenceParams)
+        out = merge_persistence(rgb, labels, **params.model_dump())
     else:  # pragma: no cover - guarded by FusionMethod
         raise ValueError(method)
     elapsed = time.perf_counter() - start

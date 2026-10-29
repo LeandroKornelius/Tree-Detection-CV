@@ -35,6 +35,7 @@ class FusionMethod(StrEnum):
     MAXCOV = "maxcov"
     """Set Maximum Coverage merging (Yang et al., 2024), asymptotic version."""
 
+    PERSISTENCE = "persistence"
 
 Positive = Annotated[float, Field(gt=0)]
 NonNegative = Annotated[float, Field(ge=0)]
@@ -111,17 +112,30 @@ class MaxCovParams(_Params):
     max_area: Annotated[int, Field(gt=0)] | None = None
     """Not part of the original method; None keeps it faithful to the paper."""
 
+class PersistenceParams(_Params):
+    persistence: NonNegative = 4.0
+    """Two components stay separate only if both peaks rise at least this much (L*) above the
+    pass between them; lower = fewer merges."""
+    valley_sigma: NonNegative = 3.0
+    """Gaussian smoothing (px) of L*, applied inside the vegetation mask only."""
+    color_threshold: Positive | None = None
+    """Optional veto: no merge when the CIELAB mean-colour distance is >= this value."""
+    lightness_weight: NonNegative = 0.5
+    """Weight of L* in the colour distance of the veto."""
+    max_area: Annotated[int, Field(gt=0)] | None = 250_000
+    """No merge whose union exceeds this many pixels."""
 
 FusionParams = (
     NoFusionParams | RagThresholdParams | ConstrainedParams | BoundaryParams | MaxCovParams
+    | PersistenceParams
 )
-
 PARAMS_BY_METHOD: dict[FusionMethod, type[_Params]] = {
     FusionMethod.NONE: NoFusionParams,
     FusionMethod.RAG_THRESHOLD: RagThresholdParams,
     FusionMethod.CONSTRAINED: ConstrainedParams,
     FusionMethod.BOUNDARY: BoundaryParams,
     FusionMethod.MAXCOV: MaxCovParams,
+    FusionMethod.PERSISTENCE: PersistenceParams,
 }
 
 

@@ -4,11 +4,14 @@ from pathlib import Path
 from dotenv import load_dotenv
 from loguru import logger
 
+from .types.mask_config import MaskConfig
+from .types.slic_params import SlicInput, SlicParams
 from .types.fusion import (
     BoundaryParams,
     ConstrainedParams,
     FusionMethod,
     MaxCovParams,
+    PersistenceParams,
     RagThresholdParams,
 )
 from .types.threshold_methods import (
@@ -18,6 +21,7 @@ from .types.threshold_methods import (
     SauvolaParams,
     ThresholdMethod,
 )
+from .types.vegetation_index import VegetationIndex
 
 # Load environment variables from .env file if it exists
 load_dotenv()
@@ -62,25 +66,46 @@ THRESHOLD_MULTIOTSU = MultiotsuParams(classes=3, nbins=256)
 WATERSHED_NDVI_METHOD = ThresholdMethod.LOCAL
 WATERSHED_MIN_DISTANCE = 80
 
+# Markers come from the distance transform of the solid crown shape (mask closed with a disk of
+# this radius, holes up to this area filled, EDT smoothed with this sigma). All 0 = distance
+# transform of the raw mask (original pipeline).
+WATERSHED_MARKER_CLOSING_RADIUS = 7
+WATERSHED_MARKER_MAX_HOLE_AREA = 5_000
+WATERSHED_EDT_SIGMA = 3.0
+
 SLIC_NDVI_METHOD = ThresholdMethod.OTSU
-# Clips the Otsu threshold (computed on the NDVI band after a 2nd-98th percentile
-# stretch to [0, 1]) to this range, guarding against degenerate histograms.
+# LEGACY (segment_slic_legacy only): clips the Otsu threshold computed on the NDVI band after a
+# 2nd-98th percentile stretch to [0, 1]. The clip has no NDVI unit; the current pipeline uses SLIC_MASK.
 SLIC_NDVI_OTSU_CLIP_MIN = 0.20
 SLIC_NDVI_OTSU_CLIP_MAX = 0.60
 SLIC_N_SEGMENTS = 300
 SLIC_COMPACTNESS = 10.0
 SLIC_SIGMA = 0.5
 
+# Current SLIC pipeline (segment_slic), set by experiments E1-E5 (reports/experiments/,
+# references/experimentos: 2026-10-20). NDVI/NDRE are registered onto the RGB before use
+# (data.registration): switching it off changes the result as much as a design choice (E5).
+REGISTER_RASTERS = True
+# E1: NDVI (most separable index), per-image Li threshold on the raw NDVI.
+SLIC_MASK = MaskConfig(index=VegetationIndex.NDVI, method=ThresholdMethod.LI, clip=None,
+                       min_object_size=500)
+# E2: CIELAB with L* x 0.5. E3: target area 1000 px (Global Score rule; weak evidence, the GS is
+# almost flat on the real images), compactness 10 (clear optimum of boundary adherence).
+SLIC_PARAMS = SlicParams(input=SlicInput.LAB, lightness_weight=0.5, target_area=1_000,
+                         compactness=10.0, sigma=0.5)
+
 # Shared by both algorithms: drops NDVI-mask noise blobs at or below this pixel area.
 NDVI_MASK_MIN_OBJECT_SIZE = 500
 
 # Superpixel fusion after SLIC (tree_detection_cv.segmentation.fusion).
-# Values chosen by visual inspection on 4 reference images (one or two per scene); they are not
-# validated against reference crowns. BOUNDARY is the main method, CONSTRAINED the comparison;
-# RAG_THRESHOLD and MAXCOV are kept as documented baselines.
-FUSION_METHOD = FusionMethod.BOUNDARY
+# PERSISTENCE is the method selected by E0 (synthetic canopies with known crowns: best IoU per
+# crown, flat for h in [0.25, 1]) and checked on the real images in E4. The other methods keep
+# their parameters for comparison: BOUNDARY and RAG_THRESHOLD at the best value of E0 (on the real
+# images boundary chains crowns and rag barely merges), CONSTRAINED and MAXCOV at their earlier
+# values (both rejected in E0).
+FUSION_METHOD = FusionMethod.PERSISTENCE
 FUSION_PARAMS = {
-    FusionMethod.RAG_THRESHOLD: RagThresholdParams(color_threshold=10.0),
+    FusionMethod.RAG_THRESHOLD: RagThresholdParams(color_threshold=3.0),
     FusionMethod.CONSTRAINED: ConstrainedParams(
         color_threshold=10.0,
         lightness_weight=0.5,
@@ -89,7 +114,7 @@ FUSION_PARAMS = {
         max_area=250_000,
     ),
     FusionMethod.BOUNDARY: BoundaryParams(
-        valley_threshold=2.0,
+        valley_threshold=0.5,
         valley_sigma=3.0,
         color_threshold=25.0,
         lightness_weight=0.5,
@@ -97,6 +122,7 @@ FUSION_PARAMS = {
         max_area=250_000,
     ),
     FusionMethod.MAXCOV: MaxCovParams(eps_max=40.0, eps_step=1.0, max_layer_size=20_000),
+    FusionMethod.PERSISTENCE: PersistenceParams(persistence=0.25, valley_sigma=3.0),
 }
 
 # Area protocols (min, max) in pixels for 1000 x 1000 tiles, as in the TCC1 report (Table 3.1).

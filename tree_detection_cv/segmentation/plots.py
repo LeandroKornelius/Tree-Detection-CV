@@ -27,6 +27,11 @@ def _format_threshold(threshold: float | np.ndarray) -> str:
     return f"local (mean {np.nanmean(threshold):.3f})"
 
 
+def _method_name(method) -> str:
+    """Threshold method label; None means a fixed cut (MaskConfig.kind 'crown' or 'fixed')."""
+    return method.value if method is not None else "fixed cut"
+
+
 def _save_panel(image: np.ndarray, title: str, out_path: Path, cmap: str | None = None) -> None:
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.imshow(image, cmap=cmap)
@@ -69,7 +74,7 @@ def save_slic_diagnostics(rgb: np.ndarray, result: SlicResult, out_dir: Path) ->
     """Saves one annotated PNG per intermediate stage of a segment_slic run."""
     _save_panel(
         result.ndvi_mask,
-        f"{result.vegetation_index.value} mask — method: {result.ndvi_method.value}, threshold: {_format_threshold(result.ndvi_threshold)}",
+        f"{result.vegetation_index.value} mask — method: {_method_name(result.ndvi_method)}, threshold: {_format_threshold(result.ndvi_threshold)}",
         out_dir / "01_ndvi_mask.png",
         cmap="Greens",
     )
