@@ -16,14 +16,14 @@ class WatershedResult(BaseModel):
     n_segments: int
     n_markers: int
 
-    # Index the vegetation mask (ndvi_* fields) was computed from
+    # Index the vegetation mask (mask/threshold fields) was computed from
     vegetation_index: VegetationIndex
-    ndvi_mask: np.ndarray
-    ndvi_threshold: float | np.ndarray
-    ndvi_method: ThresholdMethod
+    mask: np.ndarray
+    threshold: float | np.ndarray
+    threshold_method: ThresholdMethod
 
     # Inverted grayscale flooded by watershed
     surface: np.ndarray
 
-    # Distance transform of the NDVI mask; its peaks are the markers
+    # Distance transform of the vegetation mask; its peaks are the markers
     distance: np.ndarray

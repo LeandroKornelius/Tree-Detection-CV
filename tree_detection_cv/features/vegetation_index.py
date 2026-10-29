@@ -3,11 +3,11 @@ RGB-only vegetation indices.
 
 The Watershed and SLIC pipelines are built around a single-band "vegetation index"
 raster (higher values = more vegetation) that gets thresholded into a mask via
-`compute_ndvi_mask`. That raster is normally NDVI, computed from a near-infrared
+`compute_vegetation_mask`. That raster is normally NDVI, computed from a near-infrared
 band. When only RGB imagery is available (no NIR band), NGRDI, VARI or the Excess
 Green index (ExG) are drop-in substitutes for the same slot: they can be passed
-anywhere an NDVI raster is expected (`compute_ndvi_mask`, `segment_watershed`,
-`segment_slic`).
+anywhere an index raster is expected (`compute_vegetation_mask`, `segment_watershed`,
+`segment_slic`), or computed on the fly by `resolve_index_raster`.
 """
 
 from collections.abc import Callable
@@ -93,4 +93,26 @@ def compute_exg(rgb: np.ndarray) -> np.ndarray:
 RGB_INDEX_FUNCTIONS: dict[VegetationIndex, Callable[[np.ndarray], np.ndarray]] = {
     VegetationIndex.NGRDI: compute_ngrdi,
     VegetationIndex.VARI: compute_vari,
+    VegetationIndex.EXG: compute_exg,
 }
+
+
+def resolve_index_raster(
+    rgb: np.ndarray,
+    index_raster: np.ndarray | None,
+    index: VegetationIndex,
+) -> np.ndarray:
+    """
+    Returns the single-band raster for `index`.
+
+    A precomputed `index_raster` is used as-is. Otherwise RGB-only indices
+    (NGRDI, VARI, ExG) are computed from `rgb`; NDVI needs a NIR band, so its
+    raster must always be provided.
+    """
+    if index_raster is not None:
+        return index_raster
+
+    if not index.is_rgb_only:
+        raise ValueError(f"{index.value} cannot be computed from RGB; pass its raster in `index_raster`.")
+
+    return RGB_INDEX_FUNCTIONS[index](rgb)

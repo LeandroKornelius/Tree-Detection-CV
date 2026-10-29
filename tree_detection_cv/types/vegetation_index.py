@@ -9,6 +9,7 @@ class VegetationIndex(str, Enum):
     NDVI = "NDVI"
     NGRDI = "NGRDI"
     VARI = "VARI"
+    EXG = "ExG"
 
     @property
     def is_rgb_only(self) -> bool:

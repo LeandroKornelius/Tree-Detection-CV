@@ -3,8 +3,8 @@ SLIC segmentation.
 
 Pipeline:
 
-    NDVI mask -> mask applied to RGB -> SLIC superpixels restricted to
-    vegetation pixels
+    vegetation index raster (NDVI, NGRDI, VARI or ExG) -> vegetation mask
+    -> mask applied to RGB -> SLIC superpixels restricted to vegetation pixels
 """
 
 from __future__ import annotations
@@ -16,15 +16,17 @@ from pydantic import ConfigDict, Field, validate_call
 from skimage.segmentation import slic as skimage_slic
 
 from ..config import (
-    NDVI_MASK_MIN_OBJECT_SIZE,
     SLIC_COMPACTNESS,
     SLIC_N_SEGMENTS,
-    SLIC_NDVI_METHOD,
-    SLIC_NDVI_OTSU_CLIP_MAX,
-    SLIC_NDVI_OTSU_CLIP_MIN,
     SLIC_SIGMA,
+    SLIC_THRESHOLD_CLIP_MAX,
+    SLIC_THRESHOLD_CLIP_MIN,
+    SLIC_THRESHOLD_METHOD,
+    VEGETATION_MASK_MIN_OBJECT_SIZE,
 )
-from ..features.ndvi_mask import compute_ndvi_mask, normalize_percentile
+from ..features.thresholding import ThresholdOverrides
+from ..features.vegetation_index import resolve_index_raster
+from ..features.vegetation_mask import compute_vegetation_mask, normalize_percentile
 from ..types.slic_result import SlicResult
 from ..types.threshold_methods import ThresholdMethod
 from ..types.vegetation_index import VegetationIndex
@@ -48,34 +50,47 @@ def apply_mask_rgb(rgb: np.ndarray, mask: np.ndarray) -> np.ndarray:
 @validate_call(config=ConfigDict(arbitrary_types_allowed=True))
 def segment_slic(
     rgb: np.ndarray,
-    ndvi: np.ndarray,
-    ndvi_method: ThresholdMethod = SLIC_NDVI_METHOD,
+    index_raster: np.ndarray | None = None,
+    threshold_method: ThresholdMethod = SLIC_THRESHOLD_METHOD,
     n_segments: Annotated[int, Field(gt=0)] = SLIC_N_SEGMENTS,
     compactness: Annotated[float, Field(gt=0)] = SLIC_COMPACTNESS,
     sigma: Annotated[float, Field(ge=0)] = SLIC_SIGMA,
-    min_object_size: Annotated[int, Field(gt=0)] | None = NDVI_MASK_MIN_OBJECT_SIZE,
+    min_object_size: Annotated[int, Field(gt=0)] | None = VEGETATION_MASK_MIN_OBJECT_SIZE,
     index: VegetationIndex = VegetationIndex.NDVI,
+    threshold_params: ThresholdOverrides | None = None,
 ) -> SlicResult:
     """
-    Runs the SLIC segmentation pipeline. `ndvi` is the vegetation index raster
-    used for the mask, and `index` names which index it holds.
+    Runs the SLIC segmentation pipeline.
+
+    The vegetation mask is built from the raster of `index`. `index_raster` holds
+    that raster when it is already computed (required for NDVI); when omitted for an
+    RGB-only index, the raster is computed from `rgb`. `threshold_params`
+    overrides the threshold method's config parameters (see `compute_vegetation_mask`).
     """
-    ndvi_result = compute_ndvi_mask(
-        ndvi,
-        method=ndvi_method,
+    index_raster = resolve_index_raster(rgb, index_raster, index)
+
+    mask_result = compute_vegetation_mask(
+        index_raster,
+        method=threshold_method,
         min_object_size=min_object_size,
         normalize=True,
-        threshold_clip=(SLIC_NDVI_OTSU_CLIP_MIN, SLIC_NDVI_OTSU_CLIP_MAX),
+        threshold_clip=(SLIC_THRESHOLD_CLIP_MIN, SLIC_THRESHOLD_CLIP_MAX),
         index=index,
+        threshold_params=threshold_params,
     )
-    masked_rgb = apply_mask_rgb(normalize_rgb_percentile(rgb), ndvi_result.mask)
+
+    mask = mask_result.mask
+    if not mask.any():
+        raise ValueError(f"{index.value} mask is empty; nothing to segment.")
+
+    masked_rgb = apply_mask_rgb(normalize_rgb_percentile(rgb), mask)
 
     labels = skimage_slic(
         masked_rgb,
         n_segments=n_segments,
         compactness=compactness,
         sigma=sigma,
-        mask=ndvi_result.mask,
+        mask=mask,
         start_label=1,
     )
 
@@ -85,8 +100,8 @@ def segment_slic(
         labels=labels,
         n_segments=n_segments_found,
         masked_rgb=masked_rgb,
-        vegetation_index=ndvi_result.index,
-        ndvi_mask=ndvi_result.mask,
-        ndvi_threshold=ndvi_result.threshold,
-        ndvi_method=ndvi_result.threshold_method,
+        vegetation_index=mask_result.index,
+        mask=mask,
+        threshold=mask_result.threshold,
+        threshold_method=mask_result.threshold_method,
     )
