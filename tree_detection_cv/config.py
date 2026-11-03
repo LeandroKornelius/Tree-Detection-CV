@@ -3,6 +3,14 @@ from pathlib import Path
 from dotenv import load_dotenv
 from loguru import logger
 
+from .types.fusion import (
+    BoundaryParams,
+    ConstrainedParams,
+    FusionMethod,
+    MaxCovParams,
+    RagThresholdParams,
+)
+
 from .types.threshold_methods import (
     ThresholdMethod,
     LocalParams,
@@ -65,6 +73,29 @@ SLIC_SIGMA = 0.5
 
 # Shared by both algorithms: drops NDVI-mask noise blobs at or below this pixel area.
 NDVI_MASK_MIN_OBJECT_SIZE = 500
+
+# Superpixel fusion after SLIC (tree_detection_cv.segmentation.fusion): exploratory only, not part
+# of the final pipelines. Values chosen by visual inspection; used by notebooks/fusion_exploratory.
+FUSION_METHOD = FusionMethod.BOUNDARY
+FUSION_PARAMS = {
+    FusionMethod.RAG_THRESHOLD: RagThresholdParams(color_threshold=10.0),
+    FusionMethod.CONSTRAINED: ConstrainedParams(
+        color_threshold=10.0,
+        lightness_weight=0.5,
+        max_std=None,
+        max_std_increase=3.0,
+        max_area=250_000,
+    ),
+    FusionMethod.BOUNDARY: BoundaryParams(
+        valley_threshold=2.0,
+        valley_sigma=3.0,
+        color_threshold=25.0,
+        lightness_weight=0.5,
+        max_std_increase=None,
+        max_area=250_000,
+    ),
+    FusionMethod.MAXCOV: MaxCovParams(eps_max=40.0, eps_step=1.0, max_layer_size=20_000),
+}
 
 logger.configure(extra={"image": ""})
 
