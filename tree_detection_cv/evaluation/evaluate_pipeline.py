@@ -1,9 +1,9 @@
 """
 Evaluates the project's OWN watershed pipeline on the OAM-TCD tiles, exactly as the TCC runs it:
 
-    vegetation index -> segment_watershed (segmentation/watershed.py, with its compute_ndvi_mask,
+    vegetation index -> segment_watershed (segmentation/watershed.py, with its compute_vegetation_mask,
     threshold method, min_distance and min_object_size from config.py)
-    -> filter_by_protocols (postprocessing/filter_by_protocol.py, every AreaProtocol in
+    -> filter_by_protocols (postprocessing/area_filter.py, every AreaProtocol in
        DEFAULT_AREA_PROTOCOLS) -> comparison with the annotated trees
 
 Nothing of the pipeline is re-implemented here: the script only feeds it the index raster and
@@ -11,7 +11,7 @@ scores what comes out, with the same metrics as evaluate_oamtcd (mask: pixel pre
 IoU; crowns: 1:1 matching at IoU 0.4 and 0.5, segments inside "canopy" groups ignored).
 Results are reported for the raw watershed ("none") and for each area protocol.
 
-Default threshold: WATERSHED_NDVI_METHOD (LOCAL, block_size 601 px in the current config.py).
+Default threshold: WATERSHED_THRESHOLD_METHOD (LOCAL, block_size 601 px in the current config.py).
 
 Pixel parameters. The config values are in PIXELS, tuned on the drone images. On 10 cm tiles a
 pixel is several times larger, so the same numbers mean other sizes on the ground:
@@ -57,7 +57,7 @@ def _cli():
 
     from .. import config
     from ..config import EXTERNAL_DATA_DIR, INTERIM_DATA_DIR
-    from ..postprocessing.filter_by_protocol import filter_by_area
+    from ..postprocessing.area_filter import filter_by_area
     from ..segmentation.watershed import segment_watershed
     from ..types.area_protocol import DEFAULT_AREA_PROTOCOLS
     from ..types.threshold_methods import ThresholdMethod
@@ -71,7 +71,7 @@ def _cli():
         groups: Path = typer.Option(..., help="CSV with image_id,group (the tiles to evaluate)."),
         out_dir: Path = typer.Option(INTERIM_DATA_DIR / "pipeline_eval"),
         index: list[str] = typer.Option(["ngrdi", "vari", "exg"], "--index"),
-        method: list[str] = typer.Option([], "--method", help="Threshold method(s). Default: WATERSHED_NDVI_METHOD."),
+        method: list[str] = typer.Option([], "--method", help="Threshold method(s). Default: WATERSHED_THRESHOLD_METHOD."),
         drone_gsd_cm: float | None = typer.Option(None, help="Drone GSD, to rescale the pixel parameters."),
         figures: int = typer.Option(0, help="Panels on the first N tiles (99 = all)."),
         overwrite: bool = typer.Option(False),
@@ -91,11 +91,11 @@ def _cli():
 
         g = pd.read_csv(groups)
         group_of = {int(i): str(x) for i, x in zip(g["image_id"], g["group"])}
-        methods = [ThresholdMethod[m.upper()] for m in method] or [config.WATERSHED_NDVI_METHOD]
+        methods = [ThresholdMethod[m.upper()] for m in method] or [config.WATERSHED_THRESHOLD_METHOD]
         protocols = [("none", None, None)] + [
             (f"{p.name}", p.min_area, p.max_area) for p in DEFAULT_AREA_PROTOCOLS]
         logger.info(f"config: WATERSHED_MIN_DISTANCE={config.WATERSHED_MIN_DISTANCE} px, "
-                    f"NDVI_MASK_MIN_OBJECT_SIZE={config.NDVI_MASK_MIN_OBJECT_SIZE} px, "
+                    f"VEGETATION_MASK_MIN_OBJECT_SIZE={config.VEGETATION_MASK_MIN_OBJECT_SIZE} px, "
                     f"methods={[m.value for m in methods]}, protocols="
                     f"{[(n, a, b) for n, a, b in protocols[1:]]} px, drone_gsd_cm={drone_gsd_cm}")
 
@@ -130,7 +130,7 @@ def _cli():
                             f"({config.WATERSHED_MIN_DISTANCE * scale * gsd:.1f} m), local block "
                             f"{getattr(config.THRESHOLD_LOCAL, 'block_size', '?')} px")
             min_distance = max(1, int(round(config.WATERSHED_MIN_DISTANCE * scale)))
-            min_object = config.NDVI_MASK_MIN_OBJECT_SIZE
+            min_object = config.VEGETATION_MASK_MIN_OBJECT_SIZE
             min_object = max(1, int(round(min_object * scale**2))) if min_object else min_object
 
             tile_pix, tile_inst = [], []
@@ -139,14 +139,14 @@ def _cli():
                 for m in methods:
                     t1 = time.time()
                     try:
-                        res = segment_watershed(rgb, vi, ndvi_method=m, min_distance=min_distance,
+                        res = segment_watershed(rgb, vi, threshold_method=m, min_distance=min_distance,
                                                 min_object_size=min_object)
                     except ValueError as exc:  # empty mask
                         logger.warning(f"{iid} {idx}/{m.value}: {exc}")
                         continue
-                    pc = pixel_counts(res.ndvi_mask, cover, valid)
+                    pc = pixel_counts(res.mask, cover, valid)
                     base = {"image_id": iid, "group": group, "index": idx, "threshold": m.value,
-                            "method_used": res.ndvi_method.value}
+                            "method_used": res.threshold_method.value}
                     tile_pix.append(base | pc | ratios(pc["tp"], pc["fp"], pc["fn"]))
                     for name, lo, hi in protocols:
                         labels = res.labels
@@ -156,7 +156,7 @@ def _cli():
                         labels = relabel_sequential(labels)[0]
                         tile_inst.append(base | {"protocol": name} | instance_counts(labels, trees, ignore))
                     logger.info(f"    {iid}: {idx}/{m.value} done in {time.time() - t1:.1f} s "
-                                f"(mask {res.ndvi_mask[valid].mean():.0%}, {res.n_segments} segments)")
+                                f"(mask {res.mask[valid].mean():.0%}, {res.n_segments} segments)")
             pd.DataFrame(tile_pix).to_csv(pf, index=False)
             pd.DataFrame(tile_inst).to_csv(nf, index=False)
             pix_rows += tile_pix
@@ -220,10 +220,10 @@ def _cli():
                 scale = (drone_gsd_cm / 100 / gsd) if drone_gsd_cm else 1.0
                 apply_scale(scale)
                 try:
-                    res = segment_watershed(rgb, compute_index(idx, rgb), ndvi_method=m,
+                    res = segment_watershed(rgb, compute_index(idx, rgb), threshold_method=m,
                                             min_distance=max(1, int(round(config.WATERSHED_MIN_DISTANCE * scale))),
-                                            min_object_size=(max(1, int(round(config.NDVI_MASK_MIN_OBJECT_SIZE * scale**2)))
-                                                             if config.NDVI_MASK_MIN_OBJECT_SIZE else None))
+                                            min_object_size=(max(1, int(round(config.VEGETATION_MASK_MIN_OBJECT_SIZE * scale**2)))
+                                                             if config.VEGETATION_MASK_MIN_OBJECT_SIZE else None))
                 except ValueError:
                     continue
                 panels = [(rgb, f"{iid} ({group_of[iid]})")]

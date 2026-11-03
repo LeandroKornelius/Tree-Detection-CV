@@ -9,11 +9,13 @@ from pathlib import Path
 import cv2
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from skimage.color import label2rgb
 
 from ..types.area_filter_result import AreaFilterResult
 from ..types.slic_result import SlicResult
 from ..types.watershed_result import WatershedResult
+from .crown_filter_plots import plot_segment_classes
 
 CONTOUR_COLOR_BGR = (0, 255, 0)
 
@@ -41,13 +43,13 @@ def _save_panel(image: np.ndarray, title: str, out_path: Path, cmap: str | None 
 def save_watershed_diagnostics(rgb: np.ndarray, result: WatershedResult, out_dir: Path) -> None:
     """Saves one annotated PNG per intermediate stage of a segment_watershed run."""
     _save_panel(
-        result.ndvi_mask,
-        f"{result.vegetation_index.value} mask — method: {result.ndvi_method.value}, threshold: {_format_threshold(result.ndvi_threshold)}",
-        out_dir / "01_ndvi_mask.png",
+        result.mask,
+        f"{result.vegetation_index.value} mask — method: {result.threshold_method.value}, threshold: {_format_threshold(result.threshold)}",
+        out_dir / "01_vegetation_mask.png",
         cmap="Greens",
     )
     _save_panel(
-        np.where(result.ndvi_mask, -result.surface, np.nan),
+        np.where(result.mask, -result.surface, np.nan),
         f"Watershed surface — grayscale within {result.vegetation_index.value} mask (dark = crown boundaries)",
         out_dir / "02_watershed_surface.png",
         cmap="gray",
@@ -68,9 +70,9 @@ def save_watershed_diagnostics(rgb: np.ndarray, result: WatershedResult, out_dir
 def save_slic_diagnostics(rgb: np.ndarray, result: SlicResult, out_dir: Path) -> None:
     """Saves one annotated PNG per intermediate stage of a segment_slic run."""
     _save_panel(
-        result.ndvi_mask,
-        f"{result.vegetation_index.value} mask — method: {result.ndvi_method.value}, threshold: {_format_threshold(result.ndvi_threshold)}",
-        out_dir / "01_ndvi_mask.png",
+        result.mask,
+        f"{result.vegetation_index.value} mask — method: {result.threshold_method.value}, threshold: {_format_threshold(result.threshold)}",
+        out_dir / "01_vegetation_mask.png",
         cmap="Greens",
     )
     _save_panel(
@@ -97,3 +99,32 @@ def save_contour_overlay(rgb: np.ndarray, filtered: AreaFilterResult, out_path: 
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(out_path), overlay)
+
+
+def save_labels_contour_overlay(rgb: np.ndarray, labels: np.ndarray, out_path: Path) -> None:
+    """
+    Same overlay as `save_contour_overlay`, for any labels array (0 = background),
+    e.g. the crown filter output, which has no `AreaFilterResult`.
+    """
+    overlay = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR).copy()
+    for label in np.unique(labels):
+        if label == 0:
+            continue
+        segment_mask = (labels == label).astype(np.uint8)
+        contours, _ = cv2.findContours(segment_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.drawContours(overlay, contours, -1, CONTOUR_COLOR_BGR, 2)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(out_path), overlay)
+
+
+def save_crown_filter_classes(
+    rgb: np.ndarray, labels: np.ndarray, table: pd.DataFrame, out_path: Path
+) -> None:
+    """Saves the segment contours coloured by crown-filter class (`plot_segment_classes`)."""
+    fig, ax = plt.subplots(figsize=(7, 7))
+    plot_segment_classes(rgb, labels, table, ax=ax)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)

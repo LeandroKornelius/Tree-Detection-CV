@@ -9,12 +9,14 @@ description = "Delineation of individual trees and identification of invasive sp
 requires-python = ">=3.11"
 dependencies = [
     "gdown>=6.1.0",
+    "huggingface-hub>=2.2.0",
     "loguru>=0.7.3",
     "matplotlib>=3.10.8",
     "mlflow>=3.11.1",
     "numpy>=2.4.4",
     "opencv-python-headless>=5.0.0.93",
     "pandas>=2.3.3",
+    "pyarrow>=23.0.1",
     "pydantic>=2.13.3",
     "python-dotenv>=1.0.1",
     "pyyaml>=6.0.3",
