@@ -1,19 +1,10 @@
 """
-Constrained hierarchical merging.
+Hierarchical merging with vetoes.
 
-The most similar adjacent pair (CIELAB mean-colour distance) is merged first, with a priority
-queue (`skimage.graph.merge_hierarchical`) and the adjacency updated after every merge, so the
-result does not depend on label order. Merging stops when the closest pair is at least
-`color_threshold` apart. A candidate merge is vetoed (edge weight = inf) when the union:
-
-    * exceeds `max_area` pixels;
-    * has mean per-channel std above `max_std` (absolute, optional);
-    * has std larger than the more heterogeneous part by more than `max_std_increase`;
-    * optionally, loses convexity: when both parts are at least `solidity_min_area` pixels and
-      the solidity of the union is below the smaller solidity of the parts minus
-      `solidity_max_drop`.
-
-Statistics are exact running sums, so the std of a union never has to be re-read from pixels.
+The most similar pair of neighbours (distance between mean CIELAB colours) is merged first and
+the distances to its neighbours are recomputed, until the closest pair is `color_threshold`
+apart. A merge is vetoed (weight = inf) if the union is too large, too heterogeneous or,
+optionally, much less convex than its parts.
 """
 
 from __future__ import annotations
@@ -85,7 +76,7 @@ def merge_constrained(
         rag.add_edge(a, b, weight=weight(rag.nodes[a], rag.nodes[b]))
 
     def merge_func(graph, src, dst):
-        # Called before RAG.merge_nodes: fold src into dst, so weight_func sees the union.
+        # Add the statistics of src to dst before the nodes are merged.
         d, sr = graph.nodes[dst], graph.nodes[src]
         d["n"] = d["n"] + sr["n"]
         d["s"] = d["s"] + sr["s"]

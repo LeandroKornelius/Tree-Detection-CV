@@ -1,14 +1,10 @@
+
 """
-RAG + colour threshold (connected components).
+RAG with a colour threshold.
 
-Two adjacent superpixels are linked when the CIELAB distance between their mean colours is
-below the threshold; every connected component becomes one segment. This is the behaviour of
-`skimage.graph.cut_threshold` on `rag_mean_color`, with one correction: the background (label 0)
-is not a node, so dark shadow superpixels are not absorbed by it.
-
-Known limitation (kept on purpose as a baseline): the linkage is transitive (A~B and B~C merge
-A, B and C even if A and C differ) and has no area limit, so gradual colour changes chain
-across many crowns.
+Adjacent superpixels whose mean colours (CIELAB) are closer than the threshold are linked, and
+each connected component becomes one segment. Linking is transitive, so gradual colour changes
+can chain across several crowns.
 """
 
 from __future__ import annotations
@@ -34,6 +30,6 @@ def merge_rag_threshold(rgb: np.ndarray, labels: np.ndarray, color_threshold: fl
     graph = coo_matrix((np.ones(len(keep)), (keep[:, 0], keep[:, 1])), shape=(size, size)).tocsr()
     _, component = connected_components(graph, directed=False)
 
-    merged = component[labels] + 1  # component ids start at 0
+    merged = component[labels] + 1
     merged[labels == 0] = 0
     return sequential(merged)

@@ -1,21 +1,12 @@
 """
-Boundary (shadow-valley) merging.
+Shadow-valley merging.
 
-Adjacent crowns are usually separated by a darker strip; fragments of one crown are not. The
-lightness L* is smoothed with a Gaussian (`valley_sigma`, px) to remove leaf-scale gaps, and
-for every pair of adjacent regions
+Neighbouring crowns are usually separated by a darker strip. On the smoothed L*,
 
-    valley(A, B) = min(mean L*_A, mean L*_B) - mean L*_boundary(A, B)
+    valley(A, B) = min(mean L* of A, mean L* of B) - mean L* along their boundary
 
-is measured on the smoothed L*. valley > 0: the boundary is darker than both sides (likely the
-limit between two crowns); valley <= 0: continuous canopy (likely the same crown).
-
-Pairs are merged in increasing order of valley while it is below `valley_threshold`. When two
-regions merge, their boundary sums are added, so the valley is re-measured between regions, not
-between single superpixels. Loose vetoes: colour distance (`color_threshold`), optional std
-increase and `max_area`.
-
-Limitation: a SLIC superpixel that already straddles two crowns cannot be split by any merging.
+and pairs are merged from the smallest valley up while it is below `valley_threshold`.
+Colour distance and area are used only as vetoes.
 """
 
 from __future__ import annotations
@@ -87,7 +78,7 @@ def merge_boundary(
         d["members"] = d["members"] + sr["members"]
 
     def weight_func(graph, src, dst, nbr):
-        # Both (src, nbr) and (dst, nbr) still exist here: their boundaries are summed.
+        # The boundary of the merged region with nbr is the sum of both boundaries.
         b_sum = b_count = 0.0
         for x in (src, dst):
             if graph.has_edge(x, nbr):

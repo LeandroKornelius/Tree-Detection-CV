@@ -1,23 +1,10 @@
 """
-Superpixel fusion (region merging) applied to the SLIC output.
+Superpixel fusion applied to the SLIC output.
 
-Single entry point:
+    result = merge_segments(slic.masked_rgb, slic.labels, FusionMethod.BOUNDARY)
 
-    from tree_detection_cv.segmentation.fusion import merge_segments
-    from tree_detection_cv.types.fusion import BoundaryParams, FusionMethod
-
-    result = merge_segments(slic.masked_rgb, slic.labels, FusionMethod.BOUNDARY,
-                            BoundaryParams(valley_threshold=2.0, valley_sigma=3.0))
-    result.labels      # 0 = background, 1..n = merged segments
-
-Every method:
-    * keeps the background (label 0) out of the adjacency graph and at 0 in the output;
-    * returns sequential labels 1..n;
-    * is deterministic. RAG_THRESHOLD, CONSTRAINED and BOUNDARY do not depend on the label
-      numbering (the last two up to exact ties in the priority queue); MAXCOV breaks ties by
-      label order, so a renumbering can change which of two equally good regions is kept.
-
-Defaults come from `config.FUSION_PARAMS`; see `types.fusion` for what each parameter means.
+The background (label 0) never takes part in the merging and the output labels are 1..n.
+Default parameters come from `config.FUSION_PARAMS`.
 """
 
 from __future__ import annotations
@@ -47,7 +34,7 @@ __all__ = ["default_params", "merge_segments", "resolve_params"]
 
 
 def default_params(method: FusionMethod) -> FusionParams:
-    """Defaults of `method` from config.FUSION_PARAMS (or the model defaults)."""
+    """Parameters of `method` in config.FUSION_PARAMS, or the model defaults."""
     method = FusionMethod(method)
     return FUSION_PARAMS.get(method, PARAMS_BY_METHOD[method]())
 
@@ -55,11 +42,7 @@ def default_params(method: FusionMethod) -> FusionParams:
 def resolve_params(
     method: FusionMethod | str, params: FusionParams | dict | None = None
 ) -> FusionParams:
-    """
-    Parameter model for `method`: the defaults (None), the defaults updated by a dict of
-    overrides (validated: unknown keys or bad values raise ValidationError), or a model, which
-    must be the one of `method` (TypeError otherwise).
-    """
+    """Returns the defaults (None), the defaults updated by a dict, or the given model."""
     method = FusionMethod(method)
     model = PARAMS_BY_METHOD[method]
     if params is None:
@@ -77,14 +60,7 @@ def merge_segments(
     method: FusionMethod | str = FusionMethod.BOUNDARY,
     params: FusionParams | dict | None = None,
 ) -> FusionResult:
-    """
-    Merges the superpixels in `labels` (0 = background) using the colours of `rgb`.
-
-    rgb: (H, W, 3) image the colours are read from, normally `SlicResult.masked_rgb`
-        (float in [0, 1]; uint8 / 0-255 also accepted).
-    params: the parameter model of `method`, a dict of overrides on its defaults, or None for
-        the defaults.
-    """
+    """Merges the superpixels in `labels` using the colours of `rgb` (normally masked_rgb)."""
     method = FusionMethod(method)
     validate_inputs(rgb, labels)
     params = resolve_params(method, params)

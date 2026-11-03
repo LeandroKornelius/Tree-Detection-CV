@@ -1,11 +1,8 @@
 """
-Region statistics and adjacency shared by every fusion method.
+Helpers shared by the fusion methods.
 
-Conventions used throughout the fusion package:
-    * `labels` is an integer label image; 0 is background (outside the vegetation mask) and
-      never takes part in any graph, so background pixels stay 0 in every output.
-    * Statistics are kept as sums (count, sum, sum of squares per channel) so that the mean and
-      the standard deviation of a union of regions are exact and O(1) to update.
+Label 0 is background and is ignored everywhere. Region statistics are stored as sums
+(count, sum, sum of squares), so the mean and std of a union are obtained by adding them.
 """
 
 from __future__ import annotations
@@ -30,7 +27,7 @@ def validate_inputs(rgb: np.ndarray, labels: np.ndarray) -> None:
 
 
 def as_unit_rgb(rgb: np.ndarray) -> np.ndarray:
-    """Float RGB in [0, 1]; uint8 or 0-255 floats are rescaled."""
+    """RGB as float in [0, 1]."""
     rgb = rgb.astype(np.float64)
     return rgb / 255.0 if rgb.max() > 1.0 else rgb
 
@@ -43,10 +40,7 @@ def lab_features(rgb: np.ndarray, lightness_weight: float = 1.0) -> np.ndarray:
 
 
 def region_sums(features: np.ndarray, labels: np.ndarray):
-    """
-    Per-label pixel count, per-channel sum and per-channel sum of squares, indexed by label
-    (index 0 holds the background and is never used).
-    """
+    """Pixel count, sum and sum of squares of each channel, indexed by label."""
     flat = labels.ravel()
     size = int(labels.max()) + 1
     px = features.reshape(-1, features.shape[-1]).astype(np.float64)
@@ -59,13 +53,13 @@ def region_sums(features: np.ndarray, labels: np.ndarray):
 
 
 def mean_std(n: float, s: np.ndarray, s2: np.ndarray) -> float:
-    """Mean over channels of the per-channel std (same definition as px.std(axis=0).mean())."""
+    """Mean of the per-channel standard deviations."""
     var = np.maximum(s2 / n - (s / n) ** 2, 0.0)
     return float(np.sqrt(var).mean())
 
 
 def adjacent_pairs(labels: np.ndarray) -> np.ndarray:
-    """Unique (a, b) pairs, a < b, of 4-connected labels; background excluded. Shape (k, 2)."""
+    """Pairs (a, b), a < b, of labels that touch (4-connectivity), without the background."""
     pairs = []
     for a, b in ((labels[:, :-1], labels[:, 1:]), (labels[:-1, :], labels[1:, :])):
         sel = (a != b) & (a > 0) & (b > 0)
@@ -83,10 +77,7 @@ def adjacency_dict(labels: np.ndarray) -> dict[int, set[int]]:
 
 
 def boundary_sums(labels: np.ndarray, values: np.ndarray) -> dict[tuple[int, int], list[float]]:
-    """
-    For every pair of adjacent labels, sum and count of `values` over the pixel pairs that
-    straddle their shared boundary (each pixel pair contributes the mean of its two values).
-    """
+    """Sum and count of `values` along the boundary of each pair of adjacent labels."""
     size = int(labels.max()) + 1
     acc: dict[tuple[int, int], list[float]] = {}
     for a, b, va, vb in (
@@ -111,7 +102,7 @@ def boundary_sums(labels: np.ndarray, values: np.ndarray) -> dict[tuple[int, int
 
 
 def empty_rag(labels: np.ndarray) -> skgraph.RAG:
-    """RAG with one node per foreground label (attribute `labels` = [label]) and no edges."""
+    """RAG with one node per label and no edges."""
     rag = skgraph.RAG()
     for v in np.unique(labels[labels > 0]).tolist():
         rag.add_node(v)
@@ -120,7 +111,7 @@ def empty_rag(labels: np.ndarray) -> skgraph.RAG:
 
 
 def bounding_boxes(labels: np.ndarray) -> dict[int, tuple[int, int, int, int]]:
-    """label -> (row0, row1, col0, col1), half-open."""
+    """label -> (row0, row1, col0, col1)."""
     out = {}
     for lbl, sl in enumerate(ndi.find_objects(labels), start=1):
         if sl is not None:
@@ -133,17 +124,14 @@ def union_box(a, b):
 
 
 def solidity_of(labels: np.ndarray, members: list[int], box) -> float:
-    """Solidity (area / convex-hull area) of the union of `members`, computed inside `box`."""
+    """Area / convex-hull area of the union of `members`."""
     crop = np.isin(labels[box[0] : box[1], box[2] : box[3]], members)
     hull = convex_hull_image(crop)
     return float(crop.sum() / max(hull.sum(), 1))
 
 
 def finalize(labels: np.ndarray, groups: dict[int, list[int]]) -> np.ndarray:
-    """
-    Builds the output label image from `groups` (any key -> list of input labels). Background
-    stays 0; output labels are 1..len(groups), sequential.
-    """
+    """Output label image where each group of input labels becomes one segment."""
     lut = np.zeros(int(labels.max()) + 1, dtype=np.int32)
     for new, members in enumerate(groups.values(), start=1):
         lut[np.asarray(members, dtype=np.int64)] = new

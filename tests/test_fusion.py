@@ -1,15 +1,10 @@
-"""
-Tests of the superpixel-fusion package on small synthetic scenes (no dataset needed).
-
-    pytest tests/test_fusion.py -q
-"""
+"""Tests of the fusion methods on small synthetic images."""
 
 from __future__ import annotations
 
 import numpy as np
 from pydantic import ValidationError
 import pytest
-from scipy import ndimage as ndi
 
 from tree_detection_cv.segmentation.fusion import merge_segments
 from tree_detection_cv.segmentation.fusion._regions import mean_std, region_sums
@@ -30,7 +25,7 @@ ALL_METHODS = [
 ]
 
 
-# ── Synthetic scenes ──────────────────────────────────────────────────────────
+# Synthetic scenes
 
 
 def chain_scene():
@@ -69,7 +64,7 @@ def two_crown_grid(seed=1):
     return rgb, labels
 
 
-# ── Invariants every method must keep ────────────────────────────────────────
+# Properties shared by all methods
 
 
 @pytest.mark.parametrize("method,params", ALL_METHODS)
@@ -100,7 +95,7 @@ def test_independent_of_label_numbering(method, params):
     assert len(pairs) == len(np.unique(a)) == len(np.unique(b))  # same partition
 
 
-# ── Behaviour of each method ──────────────────────────────────────────────────
+# Behaviour of each method
 
 
 def test_none_returns_input_partition():
@@ -172,7 +167,7 @@ def test_params_validation():
         merge_segments(rgb[..., :2], labels, FusionMethod.NONE)
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
+# Helpers
 
 
 def test_running_std_is_exact():

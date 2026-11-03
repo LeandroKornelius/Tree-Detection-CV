@@ -1,32 +1,15 @@
 """
-MaxCov-merging: global superpixel merging via Set Maximum Coverage.
+MaxCov merging (Yang et al., 2024, Global superpixel-merging via set maximum coverage,
+Engineering Applications of Artificial Intelligence 127, 107212).
 
-Reference: Yang, X., Zhang, Z., Zhang, L., Fan, X., Ye, Q., Fu, L. (2024). Global
-superpixel-merging via set maximum coverage. Engineering Applications of Artificial Intelligence,
-127, 107212. https://doi.org/10.1016/j.engappai.2023.107212
-Authors' code (MATLAB/C++): https://github.com/xbyang1000/Region-merging
+For each tolerance eps = step, 2*step, ..., eps_max:
+    1. Build candidate regions layer by layer: a region grows by one neighbour whose mean RGB
+       colour is closer than eps to an adjacent member.
+    2. From the top layer down, keep disjoint candidates (longest-and-shortest selection).
+    3. The kept regions become the units of the next round.
 
-Algorithm 1 (one tolerance eps):
-    * Bottom-up virtual merging (Eq. 9, as in RegionMerge.cpp): a region S of layer l gains an
-      adjacent unit u when the colour of u is closer than eps to some member of S that is
-      adjacent to u. Layers are built until an empty one appears.
-    * Up-bottom real merging: from the top layer down, select disjoint regions with the
-      "longest-and-shortest" strategy (the disjoint pair with the largest colour distance first,
-      then, by increasing distance to the selected ones, every element disjoint from all of
-      them) and drop from the lower layers every element intersecting a selected one.
-Algorithm 2 (asymptotic): Algorithm 1 for eps = step, 2*step, ..., eps_max; after each round the
-merged regions become the new units (mean colour recomputed). The authors' demo runs 1..150.
-
-Colour = mean RGB in 0-255, Euclidean distance, as in the paper.
-
-Declared differences from the authors' implementation:
-    * the background (label 0) is not a unit;
-    * the longest-and-shortest selection checks disjointness against ALL selected elements (as
-      written in the paper); the MATLAB code checks only against the nearest one;
-    * `max_layer_size` caps the combinatorial growth of a layer; truncated rounds are counted;
-    * the redundant-region preprocessing (Eq. 10) is not applied: the paper gives no threshold
-      for it and the authors' public code does not apply it either;
-    * `max_area` is an optional addition (None = faithful).
+Differences from the authors' code: the background is ignored, disjointness is checked against
+all selected regions, layers are capped at `max_layer_size`, and Eq. 10 is not applied.
 """
 
 from __future__ import annotations
@@ -59,15 +42,11 @@ def _virtual_layers(units, adj, color, tol, max_layer_size):
     return layers, truncated
 
 
-_BLOCK = 128  # rows of the distance matrix held in memory at a time
+_BLOCK = 128  # rows of the distance matrix computed at a time
 
 
 def _distances_to(means: np.ndarray, rows) -> np.ndarray:
-    """
-    Colour distances from the candidates in `rows` to every candidate, shape (len(rows), k).
-    Channel-by-channel sum of squares, the same arithmetic as np.linalg.norm(axis=-1) on the
-    dense (k, k) matrix (so ties resolve identically), without its slow small-axis reduction.
-    """
+    """Colour distances from the candidates in `rows` to all candidates."""
     sub = means[rows]
     acc = None
     for c in range(means.shape[1]):
@@ -77,23 +56,20 @@ def _distances_to(means: np.ndarray, rows) -> np.ndarray:
 
 
 def _longest_and_shortest(candidates, color):
-    """
-    Longest-and-shortest selection (Algorithm 1), streamed: identical result to the dense
-    O(k^2) formulation, but only (_BLOCK, k) distance rows exist at once.
-    """
+    """Selects disjoint candidates: the farthest pair first, then the rest by distance."""
     k = len(candidates)
     if k == 1:
         return [candidates[0]]
     means = np.array([np.mean([color[u] for u in c], axis=0) for c in candidates])
 
-    # Sparse candidate x unit incidence: two candidates intersect iff they share a unit.
+    # Two candidates overlap when they share a unit.
     units = sorted(set().union(*candidates))
     col = {u: i for i, u in enumerate(units)}
     rows_idx = [i for i, c in enumerate(candidates) for _ in c]
     cols_idx = [col[u] for c in candidates for u in c]
     inc = csr_matrix((np.ones(len(rows_idx)), (rows_idx, cols_idx)), shape=(k, len(units)))
 
-    # Longest: the disjoint pair with the largest distance (first in row-major order on ties).
+    # Longest: the disjoint pair with the largest colour distance.
     best, pair = -1.0, None
     for start in range(0, k, _BLOCK):
         rows = np.arange(start, min(start + _BLOCK, k))
@@ -107,8 +83,7 @@ def _longest_and_shortest(candidates, color):
     if pair is None:
         return [candidates[0]]
 
-    # Shortest: by increasing distance to the chosen ones, keep every candidate disjoint from
-    # all chosen so far (ties: lowest index, as min() over the remaining list).
+    # Shortest: by increasing distance, keep each candidate that does not overlap the chosen.
     i, j = pair
     chosen = [i, j]
     used = set(candidates[i]) | set(candidates[j])
@@ -117,7 +92,7 @@ def _longest_and_shortest(candidates, color):
     nearest = _distances_to(means, [i, j]).min(axis=0)
     nearest[~remaining] = np.inf
     for _ in range(k - 2):
-        r = int(np.argmin(nearest))  # removed candidates hold inf; ties -> lowest index
+        r = int(np.argmin(nearest))
         remaining[r] = False
         nearest[r] = np.inf
         if not (candidates[r] & used):
