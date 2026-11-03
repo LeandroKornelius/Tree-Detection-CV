@@ -8,7 +8,7 @@ from .vegetation_index import VegetationIndex
 
 
 class MaskResult(BaseModel):
-    """Output of compute_ndvi_mask."""
+    """Output of compute_vegetation_mask."""
 
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 

@@ -16,8 +16,8 @@ class SlicResult(BaseModel):
     n_segments: int
     masked_rgb: np.ndarray
 
-    # Index the vegetation mask (ndvi_* fields) was computed from
+    # Index the vegetation mask (mask/threshold fields) was computed from
     vegetation_index: VegetationIndex
-    ndvi_mask: np.ndarray
-    ndvi_threshold: float | np.ndarray
-    ndvi_method: ThresholdMethod
+    mask: np.ndarray
+    threshold: float | np.ndarray
+    threshold_method: ThresholdMethod
