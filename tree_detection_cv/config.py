@@ -4,6 +4,9 @@ from dotenv import load_dotenv
 from loguru import logger
 
 from .types.large_criterion import LargeCriterion
+from .types.pipeline_dataset import PipelineDataset
+from .types.segmentation_profile import SegmentationProfile, SlicProfile, WatershedProfile
+from .types.vegetation_index import VegetationIndex
 from .types.threshold_methods import (
     ThresholdMethod,
     LocalParams,
@@ -51,15 +54,23 @@ THRESHOLD_NIBLACK = NiblackParams(window_size=25, k=0.2)
 THRESHOLD_SAUVOLA = SauvolaParams(window_size=25, k=0.2, r=None)
 THRESHOLD_MULTIOTSU = MultiotsuParams(classes=3, nbins=256)
 
+# Vegetation mask, shared by the Watershed and SLIC pipelines.
+# NORMALIZE rescales the vegetation index raster to [0, 1] via a 2nd-98th percentile stretch
+# before thresholding. THRESHOLD_CLIP clips the computed threshold to this range (in those
+# normalized units, so it requires NORMALIZE), guarding against degenerate histograms;
+# None disables it.
+VEGETATION_MASK_NORMALIZE = True
+VEGETATION_MASK_THRESHOLD_CLIP: tuple[float, float] | None = (0.20, 0.60)
+
 # Segmentation pipeline defaults, chosen empirically during exploration
-WATERSHED_THRESHOLD_METHOD = ThresholdMethod.LOCAL
+WATERSHED_THRESHOLD_METHOD = ThresholdMethod.MINIMUM
 WATERSHED_MIN_DISTANCE = 80
+# Grayscale mask: the grayscale of the vegetation pixels is thresholded with this (global) method
+# and intersected with the vegetation mask, separating the bright crowns from the darker
+# vegetation between them. Enabled only for the Cerrado profile (better crown contours there)
+WATERSHED_GRAY_THRESHOLD_METHOD = ThresholdMethod.MINIMUM
 
 SLIC_THRESHOLD_METHOD = ThresholdMethod.OTSU
-# Clips the threshold (computed on the vegetation index raster after a 2nd-98th
-# percentile stretch to [0, 1]) to this range, guarding against degenerate histograms.
-SLIC_THRESHOLD_CLIP_MIN = 0.20
-SLIC_THRESHOLD_CLIP_MAX = 0.60
 SLIC_N_SEGMENTS = 300
 SLIC_COMPACTNESS = 10.0
 SLIC_SIGMA = 0.5
@@ -82,6 +93,60 @@ PROJECT_IMAGE_SIDE_PX = 1000
 
 # Full-pipeline evaluation on the external datasets (evaluation/evaluate_external.py)
 EXTERNAL_EVAL_DIR = REPORTS_DIR / "pipeline_eval"
+EXTERNAL_GSD_M = 0.10               # NEON and OAM-TCD, confirmed in the rasters' metadata
+EVAL_MAX_SLIC_SEGMENTS = 6000       # upper bound of n_segments after rescaling
+EVAL_IOU_THRESHOLDS = (0.4, 0.5)
+EVAL_COVERAGE_FRAC = 0.5            # share of an object inside another for it to count as covered
+EVAL_CANOPY_IGNORE_FRAC = 0.5       # OAM-TCD: predictions above this share in canopy are ignored
+EVAL_CROWN_FILTER_CRITERION = LargeCriterion.CV_AND_ADHERENCE
+
+# Field-delineated NEON crowns (OSBS, MLBS) of the NeonTreeEvaluation R package
+NEON_CROWNS_URL = (
+    "https://raw.githubusercontent.com/weecology/NeonTreeEvaluation_package/"
+    "master/data/crown_polygons.rda"
+)
+NEON_CROWNS_DIR = EXTERNAL_DATA_DIR / "neontree" / "field_crowns"
+
+# Segmentation profile of each dataset (pipeline.py --dataset, evaluate_external.py).
+# CERRADO keeps the defaults above. NEON and OAM-TCD use the best configuration of the parameter
+# searches (notebooks/watershed and notebooks/slic, *_parameters_evaluation), at 10 cm:
+#   NEON     Watershed: best recall of 50 images.  SLIC: best recall of 10 images.
+#   OAM-TCD  mask: best pooled pixel IoU of 50 images (same mask for both algorithms).
+#            Watershed: min_distance = 80 rescaled to 10 cm, not searched.
+#            SLIC: best recall of the tree instances of 10 images.
+DATASET_PROFILES: dict[PipelineDataset, SegmentationProfile] = {
+    PipelineDataset.CERRADO: SegmentationProfile(
+        index=VegetationIndex.NDVI,
+        gsd_m=PROJECT_GSD_M,
+        watershed=WatershedProfile(
+            threshold_method=WATERSHED_THRESHOLD_METHOD,
+            min_distance=WATERSHED_MIN_DISTANCE,
+            gray_threshold_method=WATERSHED_GRAY_THRESHOLD_METHOD,
+        ),
+        slic=SlicProfile(
+            threshold_method=SLIC_THRESHOLD_METHOD,
+            n_segments=SLIC_N_SEGMENTS,
+            compactness=SLIC_COMPACTNESS,
+            sigma=SLIC_SIGMA,
+        ),
+    ),
+    PipelineDataset.NEON: SegmentationProfile(
+        index=VegetationIndex.EXG,
+        gsd_m=EXTERNAL_GSD_M,
+        watershed=WatershedProfile(threshold_method=ThresholdMethod.LI, min_distance=30),
+        slic=SlicProfile(
+            threshold_method=ThresholdMethod.MINIMUM, n_segments=100, compactness=30.0, sigma=0.0
+        ),
+    ),
+    PipelineDataset.OAM_TCD: SegmentationProfile(
+        index=VegetationIndex.EXG,
+        gsd_m=EXTERNAL_GSD_M,
+        watershed=WatershedProfile(threshold_method=ThresholdMethod.LI, min_distance=16),
+        slic=SlicProfile(
+            threshold_method=ThresholdMethod.LI, n_segments=4000, compactness=10.0, sigma=0.5
+        ),
+    ),
+}
 
 # Split of LARGE_CANDIDATE segments, as fractions of the image's typical crown radius
 CROWN_SPLIT_MIN_PROMINENCE_FRAC = 0.3  # h of the EDT h-maxima

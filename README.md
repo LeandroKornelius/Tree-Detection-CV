@@ -62,8 +62,10 @@ uv run python -m tree_detection_cv.pipeline --no-manifest-only   # process every
 
 For each processed image, the pipeline writes:
 
-- `data/interim/{image_stem}/{algorithm}/` — intermediate diagnostics (masks, markers, distance maps, etc.).
-- `data/processed/{image_stem}/{algorithm}/` — final crown-contour overlays, one PNG per area protocol.
+- `data/interim/{dataset}/{image}/{algorithm}/` — intermediate diagnostics (masks, markers, distance maps, etc.).
+- `data/processed/{dataset}/{image}/{algorithm}/` — final crown-contour overlays, one PNG per selected filter.
+
+`{dataset}` is `cerrado`, `neon` or `oam_tcd` (the `--dataset` option).
 
 ### Notebooks
 

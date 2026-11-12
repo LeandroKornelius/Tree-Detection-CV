@@ -44,6 +44,7 @@ Usage:
         --max-clark-evans 1.4 --max-per-survey 1 --max-per-biome 4
 
     python -m tree_detection_cv.data.download_oam_tcd download
+    python -m tree_detection_cv.data.download_oam_tcd download --split test
     python -m tree_detection_cv.data.download_oam_tcd contact
 
 With the full dataset on disk (hf download restor/tcd --repo-type dataset --local-dir
@@ -711,13 +712,33 @@ def landcover(
                     + pd.Series(share).round(3).to_string())
 
 
+SPLITS = ("train", "test", "all")
+
+
 @app.command()
-def download(out_dir: Path = OutDir) -> None:
-    """Downloads the images listed in selection.csv."""
-    path = out_dir / "selection.csv"
-    if not path.exists():
-        raise typer.BadParameter(f"{path} not found; run `select` first.")
-    download_selection(pd.read_csv(path), out_dir)
+def download(
+    out_dir: Path = OutDir,
+    split: str | None = typer.Option(
+        None,
+        help="train, test or all: downloads every image of the split, listed in "
+        "selection_split_<split>.csv (selection.csv is left untouched). Without it, downloads "
+        "the images of selection.csv.",
+    ),
+) -> None:
+    """Downloads the images listed in selection.csv, or every image of a split."""
+    if split is None:
+        path = out_dir / "selection.csv"
+        if not path.exists():
+            raise typer.BadParameter(f"{path} not found; run `select` first or pass --split.")
+        download_selection(pd.read_csv(path), out_dir)
+        return
+    if split not in SPLITS:
+        raise typer.BadParameter(f"--split must be one of {SPLITS}, got {split!r}")
+    meta = load_metadata(out_dir)
+    selection = meta if split == "all" else meta[meta["split"] == split]
+    selection.to_csv(out_dir / f"selection_split_{split}.csv", index=False)
+    logger.info(f"{len(selection)} image(s) in the {split} split")
+    download_selection(selection, out_dir)
 
 
 @app.command("all")

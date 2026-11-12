@@ -48,15 +48,23 @@ def save_watershed_diagnostics(rgb: np.ndarray, result: WatershedResult, out_dir
         out_dir / "01_vegetation_mask.png",
         cmap="Greens",
     )
+    if result.gray_mask is not None:
+        _save_panel(
+            result.segmentation_mask,
+            f"Grayscale AND {result.vegetation_index.value} mask — method: "
+            f"{result.gray_threshold_method.value}, threshold: {_format_threshold(result.gray_threshold)}",
+            out_dir / "01b_gray_and_vegetation_mask.png",
+            cmap="Greens",
+        )
     _save_panel(
-        np.where(result.mask, -result.surface, np.nan),
-        f"Watershed surface — grayscale within {result.vegetation_index.value} mask (dark = crown boundaries)",
+        np.where(result.segmentation_mask, -result.surface, np.nan),
+        "Watershed surface — grayscale within the segmentation mask (dark = crown boundaries)",
         out_dir / "02_watershed_surface.png",
         cmap="gray",
     )
     _save_panel(
         result.distance,
-        f"Distance transform of {result.vegetation_index.value} mask (marker source)",
+        "Distance transform of the segmentation mask (marker source)",
         out_dir / "03_distance_transform.png",
         cmap="hot",
     )

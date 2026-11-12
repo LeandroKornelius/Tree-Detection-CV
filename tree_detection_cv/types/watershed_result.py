@@ -22,8 +22,16 @@ class WatershedResult(BaseModel):
     threshold: float | np.ndarray
     threshold_method: ThresholdMethod
 
+    # Grayscale mask (None when disabled): grayscale of the vegetation pixels thresholded
+    gray_mask: np.ndarray | None = None
+    gray_threshold: float | np.ndarray | None = None
+    gray_threshold_method: ThresholdMethod | None = None
+
+    # Mask actually segmented: vegetation mask AND grayscale mask (the vegetation mask when disabled)
+    segmentation_mask: np.ndarray
+
     # Inverted grayscale flooded by watershed
     surface: np.ndarray
 
-    # Distance transform of the vegetation mask; its peaks are the markers
+    # Distance transform of the segmentation mask; its peaks are the markers
     distance: np.ndarray

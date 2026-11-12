@@ -63,13 +63,19 @@ def compute_vegetation_mask(
     `normalize` rescales the raster to [0, 1] via a 2nd-98th percentile stretch before
     thresholding (matching the reference SLIC pipeline's Otsu calibration). `threshold_clip`
     clips the computed threshold to a (min, max) range, guarding against degenerate histograms;
-    it is only meaningful together with `normalize`, since the clip bounds are defined in
-    percentile-normalized [0, 1] units. For local methods it is applied per pixel.
+    it requires `normalize`, since the clip bounds are defined in percentile-normalized [0, 1]
+    units. For local methods it is applied per pixel.
 
     `threshold_params` replaces the config parameters of a method for this call (e.g. window
     sizes rescaled to another GSD). For multi-level methods the highest threshold is used, so
     the mask keeps only the top class (crowns), not low vegetation.
     """
+    if threshold_clip is not None:
+        if not normalize:
+            raise ValueError("threshold_clip is in normalized [0, 1] units; it requires normalize=True")
+        if not 0.0 <= threshold_clip[0] < threshold_clip[1] <= 1.0:
+            raise ValueError(f"threshold_clip must satisfy 0 <= min < max <= 1, got {threshold_clip}")
+
     index_raster = ensure_float32(index_raster)
     index_raster = np.squeeze(index_raster)
     if index_raster.ndim != 2:

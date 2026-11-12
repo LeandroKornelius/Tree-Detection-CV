@@ -19,10 +19,9 @@ from ..config import (
     SLIC_COMPACTNESS,
     SLIC_N_SEGMENTS,
     SLIC_SIGMA,
-    SLIC_THRESHOLD_CLIP_MAX,
-    SLIC_THRESHOLD_CLIP_MIN,
     SLIC_THRESHOLD_METHOD,
-    VEGETATION_MASK_MIN_OBJECT_SIZE,
+    VEGETATION_MASK_NORMALIZE,
+    VEGETATION_MASK_THRESHOLD_CLIP,
 )
 from ..features.thresholding import ThresholdOverrides
 from ..features.vegetation_index import resolve_index_raster
@@ -57,6 +56,8 @@ def segment_slic(
     sigma: Annotated[float, Field(ge=0)] = SLIC_SIGMA,
     index: VegetationIndex = VegetationIndex.NDVI,
     threshold_params: ThresholdOverrides | None = None,
+    normalize: bool = VEGETATION_MASK_NORMALIZE,
+    threshold_clip: tuple[float, float] | None = VEGETATION_MASK_THRESHOLD_CLIP,
 ) -> SlicResult:
     """
     Runs the SLIC segmentation pipeline.
@@ -64,15 +65,16 @@ def segment_slic(
     The vegetation mask is built from the raster of `index`. `index_raster` holds
     that raster when it is already computed (required for NDVI); when omitted for an
     RGB-only index, the raster is computed from `rgb`. `threshold_params`
-    overrides the threshold method's config parameters (see `compute_vegetation_mask`).
+    overrides the threshold method's config parameters; `normalize` and `threshold_clip`
+    control the percentile stretch and the threshold clip (see `compute_vegetation_mask`).
     """
     index_raster = resolve_index_raster(rgb, index_raster, index)
 
     mask_result = compute_vegetation_mask(
         index_raster,
         method=threshold_method,
-        normalize=True,
-        threshold_clip=(SLIC_THRESHOLD_CLIP_MIN, SLIC_THRESHOLD_CLIP_MAX),
+        normalize=normalize,
+        threshold_clip=threshold_clip,
         index=index,
         threshold_params=threshold_params,
     )

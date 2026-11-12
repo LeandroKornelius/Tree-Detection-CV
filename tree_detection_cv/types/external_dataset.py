@@ -6,8 +6,8 @@ from enum import Enum
 
 
 class ExternalDataset(str, Enum):
-    NEON = "neon"  # NeonTreeEvaluation, 10 cm RGB, bounding-box crowns
-    OAM_TCD = "oam_tcd"  # OAM-TCD, 10 cm RGB, polygon crowns + ignored canopy groups
+    NEON = "neon"  # NeonTreeEvaluation, 10 cm RGB, partial field-delineated polygon crowns
+    OAM_TCD = "oam_tcd"  # OAM-TCD, 10 cm RGB, polygon trees + canopy regions
 
     def __str__(self) -> str:
         return self.value

@@ -83,16 +83,19 @@ def iter_all_images(
         if not images_dir.is_dir():
             continue
 
-        for extension in DATASET_IMAGE_EXTENSIONS:
-            for image_path in sorted(images_dir.glob(f"*{extension}")):
-                if not include_augmented and "_aug" in image_path.stem:
-                    continue
-                yield ImageRecord(
-                    file_name=image_path.stem,
-                    file_type=image_path.suffix,
-                    file_split=split,
-                    file_image_type=image_type,
-                )
+        # Extensions compared case-insensitively: the files on disk are .JPG / .TIF
+        extensions = {extension.lower() for extension in DATASET_IMAGE_EXTENSIONS}
+        for image_path in sorted(images_dir.iterdir()):
+            if not image_path.is_file() or image_path.suffix.lower() not in extensions:
+                continue
+            if not include_augmented and "_aug" in image_path.stem:
+                continue
+            yield ImageRecord(
+                file_name=image_path.stem,
+                file_type=image_path.suffix.lower(),
+                file_split=split,
+                file_image_type=image_type,
+            )
 
 
 def iter_manifest_images(

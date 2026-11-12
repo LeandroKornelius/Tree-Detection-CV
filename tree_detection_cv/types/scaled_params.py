@@ -1,24 +1,21 @@
-"""Pixel parameters of the pipeline rescaled to another ground sampling distance."""
+"""Pixel parameters of the pipeline for one image of an external dataset."""
 
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
-from .area_protocol import AreaProtocol
-from .threshold_methods import ThresholdMethod, ThresholdParams
+from .scale_mode import ScaleMode
 
 
 class ScaledParams(BaseModel):
-    """
-    Output of `scale_params`. Lengths are multiplied by `length_factor`
-    (= project GSD / target GSD) and areas by its square.
-    """
+    """Output of `scale_params`; lengths are multiplied by `length_factor`."""
 
     model_config = ConfigDict(frozen=True)
 
-    length_factor: float
+    mode: ScaleMode
+    length_factor: float  # project GSD / target GSD; 1 in LITERAL mode
     min_distance: int  # Watershed peak_local_max, px
-    min_object_size: int  # NDVI-mask noise blobs, px²
-    slic_n_segments: int  # keeps the project's superpixel area in m²
-    threshold_params: dict[ThresholdMethod, ThresholdParams]  # rescaled windows
-    protocols: tuple[AreaProtocol, ...]  # P1..P4 bounds in px² of the target image
+    local_block_size: int  # Watershed local threshold window, px
+    slic_n_segments: int  # after EVAL_MAX_SLIC_SEGMENTS
+    slic_n_segments_uncapped: int  # keeps the project's superpixel area in m²
+    slic_sigma: float  # px

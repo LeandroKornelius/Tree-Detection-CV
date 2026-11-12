@@ -1,17 +1,25 @@
 """
 Definitive segmentation pipeline.
 
-    vegetation mask (NDVI, NGRDI or VARI) -> segmentation (watershed and/or SLIC)
+    vegetation mask (NDVI, NGRDI, VARI or ExG) -> segmentation (watershed and/or SLIC)
     -> post-processing: area protocols and/or starshaper (crown filter: SMALL removed,
        LARGE_CANDIDATE split), each applied independently to the same segmentation
 
-For every image processed, every intermediate artifact is saved under data/interim/{image_stem}/{algorithm}/
-And the final crown-contour overlay for every selected filter (one per AreaProtocol, one for the
-starshaper) is saved under data/processed/{image_stem}/{algorithm}/ for future use.
+`--dataset` selects the images and the segmentation profile (config.DATASET_PROFILES):
+    cerrado   project imagery of data/raw (manifest), config.py defaults
+    neon      NeonTreeEvaluation plots with field crowns, parameters of the NEON searches
+    oam_tcd   OAM-TCD images of the official test split (--oam-images), parameters of the
+              OAM-TCD searches
+
+For every image processed, every intermediate artifact is saved under
+data/interim/{dataset}/{image}/{algorithm}/ and the final crown-contour overlay for every
+selected filter (one per AreaProtocol, one for the starshaper) under
+data/processed/{dataset}/{image}/{algorithm}/.
 """
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 
 from loguru import logger
@@ -19,19 +27,28 @@ import numpy as np
 from tqdm import tqdm
 import typer
 
-from .config import INTERIM_DATA_DIR, PROCESSED_DATA_DIR
+from .config import (
+    INTERIM_DATA_DIR,
+    PROCESSED_DATA_DIR,
+    VEGETATION_MASK_NORMALIZE,
+    VEGETATION_MASK_THRESHOLD_CLIP,
+)
 from .data.dataset import find_paired_record, get_dataset
+from .evaluation.external_data import dataset_items, load_rgb
 from .features.vegetation_index import RGB_INDEX_FUNCTIONS
 from .postprocessing.area_filter import filter_by_protocols
 from .postprocessing.crown_filter import apply_classes, run_crown_filter
 from .postprocessing.split import split_large_segments
-from .segmentation.slic import segment_slic
-from .segmentation.watershed import segment_watershed
+from .segmentation.profile import get_profile, segment_with_profile
 from .types.area_protocol import DEFAULT_AREA_PROTOCOLS, AreaProtocol
 from .types.filter_types import FilterOptions
 from .types.image_record import ImageRecord
+from .types.external_dataset import ExternalDataset
 from .types.image_types import ImageTypeEnum, strip_image_type_suffix
+from .types.oam_sample import OamSample
+from .types.pipeline_dataset import PipelineDataset
 from .types.segment_class import SegmentClass
+from .types.segmentation_profile import SegmentationProfile
 from .types.segmentation_types import SegmentationAlgorithm
 from .types.vegetation_index import VegetationIndex
 from .visualization import plots
@@ -105,62 +122,125 @@ def _apply_crown_filter(
     plots.save_labels_contour_overlay(rgb, final_labels, processed_dir / "crown_filter.png")
 
 
-def run_pipeline_for_image(
-    record: ImageRecord,
+def run_pipeline_for_rgb(
+    rgb: np.ndarray,
+    image_dir: Path,
+    profile: SegmentationProfile,
+    index_raster: np.ndarray | None = None,
     algorithms: tuple[SegmentationAlgorithm, ...] = DEFAULT_ALGORITHMS,
     protocols: tuple[AreaProtocol, ...] = DEFAULT_AREA_PROTOCOLS,
     interim_dir: Path = INTERIM_DATA_DIR,
     processed_dir: Path = PROCESSED_DATA_DIR,
-    index: VegetationIndex = VegetationIndex.NDVI,
     filters: tuple[FilterOptions, ...] = DEFAULT_FILTERS,
+    normalize: bool = VEGETATION_MASK_NORMALIZE,
+    threshold_clip: tuple[float, float] | None = VEGETATION_MASK_THRESHOLD_CLIP,
 ) -> None:
     """
-    Runs every requested algorithm for a single image, saving interim diagnostics and final overlays.
-    Each selected filter is applied independently to the same segmentation labels.
+    Runs every requested algorithm with `profile` on one image, saving interim diagnostics and
+    final overlays under `image_dir` (relative to both roots). Each selected filter is applied
+    independently to the same segmentation labels. `index_raster` holds the profile's index
+    when already computed (required for NDVI); `normalize` and `threshold_clip` configure the
+    vegetation mask.
     """
     if not filters:
         logger.warning("No post-processing filter selected; only the segmentation will be saved.")
 
-    rgb, vegetation = _load_rgb_index(record, index)
+    for algorithm in algorithms:
+        algo_interim_dir = interim_dir / image_dir / algorithm.value
+        algo_processed_dir = processed_dir / image_dir / algorithm.value
+
+        # Segmentation
+        result = segment_with_profile(
+            rgb, algorithm, profile, index_raster,
+            normalize=normalize, threshold_clip=threshold_clip,
+        )
+        labels = result.labels
+        if algorithm is SegmentationAlgorithm.WATERSHED:
+            surface = result.surface
+            plots.save_watershed_diagnostics(rgb, result, algo_interim_dir)
+        else:
+            surface = None
+            plots.save_slic_diagnostics(rgb, result, algo_interim_dir)
+
+        # Post-processing filters (independent: both start from the same labels)
+        if FilterOptions.PROTOCOLS in filters:
+            _apply_protocol_filter(rgb, labels, protocols, algo_processed_dir)
+
+        if FilterOptions.STARSHAPER in filters:
+            _apply_crown_filter(rgb, labels, surface, algo_interim_dir, algo_processed_dir)
+
+
+def run_pipeline_for_image(
+    record: ImageRecord,
+    profile: SegmentationProfile | None = None,
+    **options,
+) -> None:
+    """
+    Pipeline on one image of the project dataset (data/raw), with the cerrado profile unless
+    another is given; `options` as in run_pipeline_for_rgb.
+    """
+    profile = profile or get_profile(PipelineDataset.CERRADO)
+    rgb, vegetation = _load_rgb_index(record, profile.index)
     image_stem = strip_image_type_suffix(record.file_name)
-
     with logger.contextualize(image=f" [image={record.file_name}]"):
-        for algorithm in algorithms:
+        image_dir = Path(PipelineDataset.CERRADO.value) / image_stem
+        run_pipeline_for_rgb(rgb, image_dir, profile, vegetation, **options)
 
-            # Interim and Processed images locations
-            algo_interim_dir = interim_dir / image_stem / algorithm.value
-            algo_processed_dir = processed_dir / image_stem / algorithm.value
 
-            # Segmentation 
-            if algorithm is SegmentationAlgorithm.WATERSHED:
-                result = segment_watershed(rgb, vegetation, index=index)
-                labels = result.labels
-                surface = result.surface
-                plots.save_watershed_diagnostics(rgb, result, algo_interim_dir)
+def run_pipeline_for_external(
+    dataset: ExternalDataset, image_id: str, profile: SegmentationProfile, **options
+) -> None:
+    """Pipeline on one NEON or OAM-TCD image; `options` as in run_pipeline_for_rgb."""
+    rgb = load_rgb(dataset, image_id)
+    with logger.contextualize(image=f" [image={dataset.value}/{image_id}]"):
+        run_pipeline_for_rgb(rgb, Path(dataset.value) / image_id, profile, **options)
 
-            elif algorithm is SegmentationAlgorithm.SLIC:
-                result = segment_slic(rgb, vegetation, index=index)
-                labels = result.labels
-                surface = None
-                plots.save_slic_diagnostics(rgb, result, algo_interim_dir)
 
-            else:
-                raise ValueError(f"Expects {algorithms} segmentation options; received {algorithm}")
-
-            # Post-processing filters (independent: both start from the same labels)
-            if FilterOptions.PROTOCOLS in filters:
-                _apply_protocol_filter(rgb, labels, protocols, algo_processed_dir)
-
-            if FilterOptions.STARSHAPER in filters:
-                _apply_crown_filter(rgb, labels, surface, algo_interim_dir, algo_processed_dir)
+def _resolve_threshold_clip(
+    normalize: bool,
+    threshold_clip: tuple[float, float] | None,
+    no_threshold_clip: bool,
+) -> tuple[float, float] | None:
+    """Clip of the vegetation mask from the CLI options; config value when none is given."""
+    if no_threshold_clip and threshold_clip is not None:
+        raise typer.BadParameter("Use either --threshold-clip or --no-threshold-clip, not both.")
+    if no_threshold_clip:
+        return None
+    clip = threshold_clip if threshold_clip is not None else VEGETATION_MASK_THRESHOLD_CLIP
+    if clip is None:
+        return None
+    if not normalize:
+        raise typer.BadParameter(
+            "The threshold clip is in normalized units: with --no-normalize, "
+            "also pass --no-threshold-clip."
+        )
+    if not 0.0 <= clip[0] < clip[1] <= 1.0:
+        raise typer.BadParameter(f"--threshold-clip needs 0 <= min < max <= 1, got {clip}.")
+    return tuple(clip)
 
 
 @app.command()
 def main(
+    dataset: PipelineDataset = typer.Option(
+        PipelineDataset.CERRADO,
+        "--dataset",
+        case_sensitive=False,
+        help="Images to process and segmentation profile to use (config.DATASET_PROFILES): "
+        "'cerrado' (data/raw, config defaults), 'neon' or 'oam_tcd' (best configuration of "
+        "the parameter searches).",
+    ),
     manifest_only: bool = typer.Option(
         True,
-        help="Restrict to the images listed in the manifest (default) or process every "
-        "image found on disk.",
+        help="cerrado only: restrict to the images listed in the manifest (default) or process "
+        "every image found on disk.",
+    ),
+    limit: int | None = typer.Option(None, help="Process only the first N images."),
+    oam_images: OamSample = typer.Option(
+        OamSample.TEST,
+        "--oam-images",
+        help="oam_tcd only: 'test' (official test split, default), 'groups' (groups.csv) or "
+        "'train' (train split without the parameter-search images); only images on disk are "
+        "processed.",
     ),
     algorithms: list[SegmentationAlgorithm] = typer.Option(
         list(DEFAULT_ALGORITHMS),
@@ -168,12 +248,13 @@ def main(
         help="Segmentation algorithm(s) to run; repeat the flag to select more than one. "
         "Defaults to running both.",
     ),
-    index: VegetationIndex = typer.Option(
-        VegetationIndex.NDVI,
+    index: VegetationIndex | None = typer.Option(
+        None,
         "--index",
         case_sensitive=False,
-        help="Vegetation index used for the vegetation mask. NDVI uses the paired NDVI "
-        "raster; NGRDI and VARI are computed from the RGB image.",
+        help="Replaces the profile's vegetation index (cerrado: NDVI; neon and oam_tcd: ExG). "
+        "NDVI uses the paired NDVI raster and is only available for cerrado; the other "
+        "indices are computed from the RGB image.",
     ),
     filters: list[FilterOptions] = typer.Option(
         list(DEFAULT_FILTERS),
@@ -183,40 +264,73 @@ def main(
         "than one. 'protocols' filters by every area protocol; 'starshaper' runs the crown "
         "filter (removes small segments, splits fused crowns). Defaults to starshaper only.",
     ),
+    normalize: bool = typer.Option(
+        VEGETATION_MASK_NORMALIZE,
+        "--normalize/--no-normalize",
+        help="Vegetation mask: 2-98 percentile normalization of the index before the threshold "
+        "(config.VEGETATION_MASK_NORMALIZE by default). Without it, use --no-threshold-clip.",
+    ),
+    threshold_clip: tuple[float, float] | None = typer.Option(
+        None,
+        "--threshold-clip",
+        help="Vegetation mask: bounds of the threshold in normalized units, e.g. "
+        "'--threshold-clip 0.1 0.9' (config.VEGETATION_MASK_THRESHOLD_CLIP by default).",
+    ),
+    no_threshold_clip: bool = typer.Option(
+        False, "--no-threshold-clip", help="Vegetation mask: threshold without bounds."
+    ),
     interim_dir: Path = typer.Option(INTERIM_DATA_DIR, help="Root directory for diagnostic PNGs."),
     processed_dir: Path = typer.Option(
         PROCESSED_DATA_DIR, help="Root directory for final crown-contour overlays."
     ),
 ) -> None:
-    records = list(get_dataset(image_type=PIPELINE_IMAGE_TYPE, manifest_only=manifest_only))
+    profile = get_profile(dataset)
+    if index is not None:
+        if dataset is not PipelineDataset.CERRADO and not index.is_rgb_only:
+            raise typer.BadParameter(f"{dataset.value} has no NIR band: NDVI is not available.")
+        profile = profile.model_copy(update={"index": index})
+    clip = _resolve_threshold_clip(normalize, threshold_clip, no_threshold_clip)
+
+    options = dict(
+        algorithms=tuple(algorithms),
+        interim_dir=interim_dir,
+        processed_dir=processed_dir,
+        filters=tuple(filters),
+        normalize=normalize,
+        threshold_clip=clip,
+    )
+    if dataset is PipelineDataset.CERRADO:
+        records = list(get_dataset(image_type=PIPELINE_IMAGE_TYPE, manifest_only=manifest_only))
+        jobs = [
+            (record.file_name, partial(run_pipeline_for_image, record, profile))
+            for record in records[:limit]
+        ]
+    else:
+        external = ExternalDataset(dataset.value)
+        jobs = [
+            (image_id, partial(run_pipeline_for_external, external, image_id, profile))
+            for image_id, _ in dataset_items(external, oam_images)[:limit]
+        ]
+
     logger.info(
-        f"Running segmentation pipeline for {len(records)} image(s), "
+        f"Running segmentation pipeline on {dataset.value} for {len(jobs)} image(s), "
         f"algorithms={[a.value for a in algorithms]}, filters={[f.value for f in filters]}, "
-        f"index={index.value}, "
-        f"manifest_only={manifest_only}"
+        f"profile={profile.model_dump(mode='json')}, "
+        f"vegetation_mask(normalize={normalize}, threshold_clip={clip})"
     )
 
     n_failed = 0
-    for record in tqdm(records):
+    for name, job in tqdm(jobs):
         try:
-            run_pipeline_for_image(
-                record,
-                algorithms=tuple(algorithms),
-                interim_dir=interim_dir,
-                processed_dir=processed_dir,
-                index=index,
-                filters=tuple(filters),
-            )
+            job(**options)
         except Exception:
             n_failed += 1
-            logger.exception(f"Pipeline failed for '{record.file_name}'; skipping.")
+            logger.exception(f"Pipeline failed for '{name}'; skipping.")
 
     if n_failed:
-        logger.warning(
-            f"Segmentation pipeline complete with {n_failed}/{len(records)} failure(s)."
-        )
+        logger.warning(f"Segmentation pipeline complete with {n_failed}/{len(jobs)} failure(s).")
     else:
-        logger.success(f"Segmentation pipeline complete for {len(records)} image(s).")
+        logger.success(f"Segmentation pipeline complete for {len(jobs)} image(s).")
 
 
 if __name__ == "__main__":
