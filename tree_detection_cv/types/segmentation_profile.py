@@ -1,4 +1,4 @@
-"""Segmentation configuration of one dataset: vegetation index, threshold and algorithm parameters."""
+"""Segmentation configuration of one dataset: vegetation index, threshold, algorithm and post-processing parameters."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .large_criterion import LargeCriterion
 from .threshold_methods import ThresholdMethod
 from .vegetation_index import VegetationIndex
 
@@ -28,6 +29,21 @@ class SlicProfile(BaseModel):
     sigma: Annotated[float, Field(ge=0)]  # px
 
 
+class CrownFilterProfile(BaseModel):
+    """
+    Post-processing of the segments (starshaper): segments below `min_area` are removed
+    first, then the crown filter classifies the remaining ones with `k_small`, `k_large` and
+    `criterion`.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    min_area: Annotated[int, Field(gt=0)] | None = None  # px; None disables the area cut
+    k_small: Annotated[float, Field(ge=0)]
+    k_large: Annotated[float, Field(ge=0)]
+    criterion: LargeCriterion
+
+
 class SegmentationProfile(BaseModel):
     """
     Parameters the pipeline uses on one dataset. The pixel parameters are expressed at
@@ -41,3 +57,4 @@ class SegmentationProfile(BaseModel):
     gsd_m: Annotated[float, Field(gt=0)]
     watershed: WatershedProfile
     slic: SlicProfile
+    crown_filter: CrownFilterProfile

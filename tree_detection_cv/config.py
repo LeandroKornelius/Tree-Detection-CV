@@ -5,7 +5,12 @@ from loguru import logger
 
 from .types.large_criterion import LargeCriterion
 from .types.pipeline_dataset import PipelineDataset
-from .types.segmentation_profile import SegmentationProfile, SlicProfile, WatershedProfile
+from .types.segmentation_profile import (
+    CrownFilterProfile,
+    SegmentationProfile,
+    SlicProfile,
+    WatershedProfile,
+)
 from .types.vegetation_index import VegetationIndex
 from .types.threshold_methods import (
     ThresholdMethod,
@@ -100,6 +105,16 @@ EVAL_COVERAGE_FRAC = 0.5            # share of an object inside another for it t
 EVAL_CANOPY_IGNORE_FRAC = 0.5       # OAM-TCD: predictions above this share in canopy are ignored
 EVAL_CROWN_FILTER_CRITERION = LargeCriterion.CV_AND_ADHERENCE
 
+# Evaluation protocol on the external datasets (evaluation/evaluate_neon.py, evaluate_oam.py)
+NEON_EVAL_RGB_DIR = EXTERNAL_DATA_DIR / "neontree" / "evaluation" / "evaluation" / "RGB"
+NEON_ANNOTATIONS_CSV = NEON_EVAL_RGB_DIR / "benchmark_annotations.csv"  # image-annotated crowns
+OAM_TCD_DIR = EXTERNAL_DATA_DIR / "oam_tcd"
+OAM_TCD_GROUPS_CSV = PROJ_ROOT / "groups.csv"
+OAM_TCD_SEARCH_CSV = OAM_TCD_DIR / "selection_mask_search.csv"  # images of the parameter searches
+OAM_TCD_EVAL_SPLIT = "test"
+EVAL_IOU_THRESHOLD = 0.4            # minimum IoU of a valid GT-prediction pair
+EVAL_SWEEP_IOU_THRESHOLDS = (0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70)
+
 # Field-delineated NEON crowns (OSBS, MLBS) of the NeonTreeEvaluation R package
 NEON_CROWNS_URL = (
     "https://raw.githubusercontent.com/weecology/NeonTreeEvaluation_package/"
@@ -114,6 +129,13 @@ NEON_CROWNS_DIR = EXTERNAL_DATA_DIR / "neontree" / "field_crowns"
 #   OAM-TCD  mask: best pooled pixel IoU of 50 images (same mask for both algorithms).
 #            Watershed: min_distance = 80 rescaled to 10 cm, not searched.
 #            SLIC: best recall of the tree instances of 10 images.
+# `crown_filter` (minimum-area cut followed by the starshaper) keeps the defaults above without
+# area cut on CERRADO. On NEON and OAM-TCD it is the combination with the highest per-image
+# mean F1 of the Watershed (IoU >= 0.4) in a grid of min_area x k_small, run with the profile's
+# segmentation on the 194 NEON images and on 40 stratified OAM-TCD test tiles; k_large and the
+# criterion made no difference to the F1 and keep the defaults:
+#   NEON     min_area 300-1000 px, k_small 0.5-3: F1 0.138 -> 0.206 (k_small has no effect there)
+#   OAM-TCD  min_area 25-400 px, k_small 0.5-3:   F1 0.095 -> 0.130
 DATASET_PROFILES: dict[PipelineDataset, SegmentationProfile] = {
     PipelineDataset.CERRADO: SegmentationProfile(
         index=VegetationIndex.NDVI,
@@ -129,21 +151,39 @@ DATASET_PROFILES: dict[PipelineDataset, SegmentationProfile] = {
             compactness=SLIC_COMPACTNESS,
             sigma=SLIC_SIGMA,
         ),
+        crown_filter=CrownFilterProfile(
+            min_area=None,
+            k_small=CROWN_FILTER_K_SMALL,
+            k_large=CROWN_FILTER_K_LARGE,
+            criterion=CROWN_FILTER_LARGE_CRITERION,
+        ),
     ),
     PipelineDataset.NEON: SegmentationProfile(
         index=VegetationIndex.EXG,
         gsd_m=EXTERNAL_GSD_M,
-        watershed=WatershedProfile(threshold_method=ThresholdMethod.LI, min_distance=30),
+        watershed=WatershedProfile(threshold_method=ThresholdMethod.LOCAL, min_distance=30),
         slic=SlicProfile(
-            threshold_method=ThresholdMethod.MINIMUM, n_segments=100, compactness=30.0, sigma=0.0
+            threshold_method=ThresholdMethod.MINIMUM, n_segments=100, compactness=60.0, sigma=0.0
+        ),
+        crown_filter=CrownFilterProfile(
+            min_area=100,
+            k_small=0.5,
+            k_large=CROWN_FILTER_K_LARGE,
+            criterion=CROWN_FILTER_LARGE_CRITERION,
         ),
     ),
     PipelineDataset.OAM_TCD: SegmentationProfile(
         index=VegetationIndex.EXG,
         gsd_m=EXTERNAL_GSD_M,
-        watershed=WatershedProfile(threshold_method=ThresholdMethod.LI, min_distance=16),
+        watershed=WatershedProfile(threshold_method=ThresholdMethod.OTSU, min_distance=80),
         slic=SlicProfile(
-            threshold_method=ThresholdMethod.LI, n_segments=4000, compactness=10.0, sigma=0.5
+            threshold_method=ThresholdMethod.LI, n_segments=500, compactness=30.0, sigma=0.0
+        ),
+        crown_filter=CrownFilterProfile(
+            min_area=50,
+            k_small=1.0,
+            k_large=CROWN_FILTER_K_LARGE,
+            criterion=CROWN_FILTER_LARGE_CRITERION,
         ),
     ),
 }

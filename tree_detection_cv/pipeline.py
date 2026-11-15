@@ -2,8 +2,9 @@
 Definitive segmentation pipeline.
 
     vegetation mask (NDVI, NGRDI, VARI or ExG) -> segmentation (watershed and/or SLIC)
-    -> post-processing: area protocols and/or starshaper (crown filter: SMALL removed,
-       LARGE_CANDIDATE split), each applied independently to the same segmentation
+    -> post-processing: area protocols and/or starshaper (minimum-area cut of the profile,
+       then crown filter: SMALL removed, LARGE_CANDIDATE split), each applied independently
+       to the same segmentation
 
 `--dataset` selects the images and the segmentation profile (config.DATASET_PROFILES):
     cerrado   project imagery of data/raw (manifest), config.py defaults
@@ -34,9 +35,9 @@ from .config import (
     VEGETATION_MASK_THRESHOLD_CLIP,
 )
 from .data.dataset import find_paired_record, get_dataset
-from .evaluation.external_data import dataset_items, load_rgb
+from .data.external_datasets import dataset_items, load_rgb
 from .features.vegetation_index import RGB_INDEX_FUNCTIONS
-from .postprocessing.area_filter import filter_by_protocols
+from .postprocessing.area_filter import filter_by_protocols, remove_small_segments
 from .postprocessing.crown_filter import apply_classes, run_crown_filter
 from .postprocessing.split import split_large_segments
 from .segmentation.profile import get_profile, segment_with_profile
@@ -48,7 +49,7 @@ from .types.image_types import ImageTypeEnum, strip_image_type_suffix
 from .types.oam_sample import OamSample
 from .types.pipeline_dataset import PipelineDataset
 from .types.segment_class import SegmentClass
-from .types.segmentation_profile import SegmentationProfile
+from .types.segmentation_profile import CrownFilterProfile, SegmentationProfile
 from .types.segmentation_types import SegmentationAlgorithm
 from .types.vegetation_index import VegetationIndex
 from .visualization import plots
@@ -101,14 +102,30 @@ def _apply_crown_filter(
     rgb: np.ndarray,
     labels: np.ndarray,
     surface: np.ndarray | None,
+    crown_filter: CrownFilterProfile,
     interim_dir: Path,
     processed_dir: Path,
 ) -> None:
     """
-    Classifies the segments, splits the LARGE_CANDIDATE ones and removes the SMALL ones.
-    Saves the class table and class overlay (interim) and the final contours (processed).
+    Removes the segments below the profile's minimum area, classifies the remaining ones,
+    splits the LARGE_CANDIDATE ones and removes the SMALL ones. Saves the class table and
+    class overlay (interim) and the final contours (processed).
     """
-    crown = run_crown_filter(labels)
+    if crown_filter.min_area is not None:
+        n_before = len(np.unique(labels[labels > 0]))
+        labels = remove_small_segments(labels, crown_filter.min_area)
+        n_removed = n_before - len(np.unique(labels[labels > 0]))
+        logger.info(f"Area cut: {n_removed} of {n_before} segments below {crown_filter.min_area} px removed")
+        if not labels.any():
+            logger.warning("No segment left after the area cut; crown filter skipped.")
+            return
+
+    crown = run_crown_filter(
+        labels,
+        k_small=crown_filter.k_small,
+        k_large=crown_filter.k_large,
+        criterion=crown_filter.criterion,
+    )
     counts = crown.counts()
     logger.info(f"Crown filter classes: {counts.to_dict()}")
 
@@ -167,7 +184,9 @@ def run_pipeline_for_rgb(
             _apply_protocol_filter(rgb, labels, protocols, algo_processed_dir)
 
         if FilterOptions.STARSHAPER in filters:
-            _apply_crown_filter(rgb, labels, surface, algo_interim_dir, algo_processed_dir)
+            _apply_crown_filter(
+                rgb, labels, surface, profile.crown_filter, algo_interim_dir, algo_processed_dir
+            )
 
 
 def run_pipeline_for_image(

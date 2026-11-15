@@ -59,6 +59,19 @@ def filter_by_area(
     return AreaFilterResult(labels=filtered_labels, valid_mask=valid_mask, valid_regions=valid_regions)
 
 
+@validate_call(config=ConfigDict(arbitrary_types_allowed=True))
+def remove_small_segments(labels: np.ndarray, min_area: Annotated[int, Field(gt=0)]) -> np.ndarray:
+    """
+    Returns a copy of `labels` without the segments below `min_area` pixels. Labels are not
+    renumbered, as in `apply_classes`.
+    """
+    labels = np.asarray(labels)
+    ids, areas = np.unique(labels[labels > 0], return_counts=True)
+    lut = np.arange(int(labels.max(initial=0)) + 1, dtype=labels.dtype)
+    lut[ids[areas < min_area]] = 0
+    return lut[labels]
+
+
 def filter_by_protocol(labels: np.ndarray, protocol: AreaProtocol) -> AreaFilterResult:
     """`filter_by_area` using a named `AreaProtocol`'s bounds."""
     return filter_by_area(labels, protocol.min_area, protocol.max_area)

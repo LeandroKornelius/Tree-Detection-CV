@@ -4,6 +4,9 @@ data/interim/
 data/processed/
 data/external/
 
+# Reports
+reports/
+
 # Output experimentos jupyters
 notebooks/output_experimentos/
 notebooks/output_experimentos_watershed/
