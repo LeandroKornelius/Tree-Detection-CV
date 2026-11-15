@@ -125,6 +125,7 @@ def _apply_crown_filter(
         k_small=crown_filter.k_small,
         k_large=crown_filter.k_large,
         criterion=crown_filter.criterion,
+        min_segments=crown_filter.min_segments,
     )
     counts = crown.counts()
     logger.info(f"Crown filter classes: {counts.to_dict()}")

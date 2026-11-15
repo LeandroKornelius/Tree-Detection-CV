@@ -42,6 +42,7 @@ def make_profile(
     k_small: float | None = None,
     k_large: float | None = None,
     criterion: LargeCriterion | None = None,
+    min_segments: int | None = None,
 ) -> SegmentationProfile:
     """
     Profile of `dataset` (config.DATASET_PROFILES) with the given parameters replaced; every
@@ -58,7 +59,10 @@ def make_profile(
     if gray_threshold_method != KEEP:
         watershed["gray_threshold_method"] = gray_threshold_method
     slic = {key: value for key, value in slic.items() if value is not None}
-    crown_filter = {"k_small": k_small, "k_large": k_large, "criterion": criterion}
+    crown_filter = {
+        "k_small": k_small, "k_large": k_large, "criterion": criterion,
+        "min_segments": min_segments,
+    }
     crown_filter = {key: value for key, value in crown_filter.items() if value is not None}
     if min_area != KEEP:
         crown_filter["min_area"] = min_area
@@ -128,6 +132,7 @@ def starshaper_labels(
         k_small=crown_filter.k_small,
         k_large=crown_filter.k_large,
         criterion=crown_filter.criterion,
+        min_segments=crown_filter.min_segments,
     )
     split_labels, _ = split_large_segments(labels, crown, surface=surface)
     return apply_classes(split_labels, crown.table, remove=(SegmentClass.SMALL,))

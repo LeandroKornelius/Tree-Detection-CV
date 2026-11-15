@@ -33,7 +33,8 @@ class CrownFilterProfile(BaseModel):
     """
     Post-processing of the segments (starshaper): segments below `min_area` are removed
     first, then the crown filter classifies the remaining ones with `k_small`, `k_large` and
-    `criterion`.
+    `criterion`. The filter is switched off on images with fewer than `min_segments` segments
+    outside the border.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -42,6 +43,7 @@ class CrownFilterProfile(BaseModel):
     k_small: Annotated[float, Field(ge=0)]
     k_large: Annotated[float, Field(ge=0)]
     criterion: LargeCriterion
+    min_segments: Annotated[int, Field(ge=1)]
 
 
 class SegmentationProfile(BaseModel):

@@ -129,9 +129,13 @@ NEON_CROWNS_DIR = EXTERNAL_DATA_DIR / "neontree" / "field_crowns"
 #   OAM-TCD  mask: best pooled pixel IoU of 50 images (same mask for both algorithms).
 #            Watershed: min_distance = 80 rescaled to 10 cm, not searched.
 #            SLIC: best recall of the tree instances of 10 images.
-# `crown_filter` (minimum-area cut followed by the starshaper) keeps the defaults above without
-# area cut on CERRADO. On NEON and OAM-TCD it is the combination with the highest per-image
-# mean F1 of the Watershed (IoU >= 0.4) in a grid of min_area x k_small, run with the profile's
+# `crown_filter` (minimum-area cut followed by the starshaper). CERRADO has no reference
+# annotations: min_area, k_small and min_segments were chosen visually on two images of each
+# scene type, in a grid of min_area (100, 500, 2500 px) x k_small (3, 1, 0.5), in
+# notebooks/filter/cerrado_filter_parameters.ipynb; min_segments is lower than the default
+# because the 1000 x 1000 px images keep fewer than 20 segments outside the border after the
+# cut. On NEON and OAM-TCD the search looked for the highest per-image mean F1 of the
+# Watershed (IoU >= 0.4) in a grid of min_area x k_small, run with the profile's
 # segmentation on the 194 NEON images and on 40 stratified OAM-TCD test tiles; k_large and the
 # criterion made no difference to the F1 and keep the defaults:
 #   NEON     min_area 300-1000 px, k_small 0.5-3: F1 0.138 -> 0.206 (k_small has no effect there)
@@ -152,10 +156,11 @@ DATASET_PROFILES: dict[PipelineDataset, SegmentationProfile] = {
             sigma=SLIC_SIGMA,
         ),
         crown_filter=CrownFilterProfile(
-            min_area=None,
-            k_small=CROWN_FILTER_K_SMALL,
+            min_area=100,
+            k_small=0.5,
             k_large=CROWN_FILTER_K_LARGE,
             criterion=CROWN_FILTER_LARGE_CRITERION,
+            min_segments=10,
         ),
     ),
     PipelineDataset.NEON: SegmentationProfile(
@@ -170,6 +175,7 @@ DATASET_PROFILES: dict[PipelineDataset, SegmentationProfile] = {
             k_small=0.5,
             k_large=CROWN_FILTER_K_LARGE,
             criterion=CROWN_FILTER_LARGE_CRITERION,
+            min_segments=CROWN_FILTER_MIN_SEGMENTS,
         ),
     ),
     PipelineDataset.OAM_TCD: SegmentationProfile(
@@ -184,6 +190,7 @@ DATASET_PROFILES: dict[PipelineDataset, SegmentationProfile] = {
             k_small=1.0,
             k_large=CROWN_FILTER_K_LARGE,
             criterion=CROWN_FILTER_LARGE_CRITERION,
+            min_segments=CROWN_FILTER_MIN_SEGMENTS,
         ),
     ),
 }
